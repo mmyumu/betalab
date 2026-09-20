@@ -5,6 +5,7 @@ import type {
   BenchToolInstance,
   ExperimentWorkspaceWidget,
   ProduceMaterialKind,
+  ProduceProvenance,
 } from "@/types/workbench";
 
 export const CALIBRATION_SAMPLE_TUTORIAL_ID = "calibration-sample-v1";
@@ -345,9 +346,12 @@ function materialStateForLot(experiment: Experiment, lotId: string) {
     ?.materialState;
 }
 
-function produceSourceAnchor(experiment: Experiment, states: ProduceMaterialKind[]) {
-  const matches = (lot: { id: string; materialState?: ProduceMaterialKind }) =>
-    states.includes(lot.materialState ?? materialStateForLot(experiment, lot.id) ?? "whole");
+type ProduceLotMatch = { id: string; materialState?: ProduceMaterialKind };
+
+function scanForProduceLot(
+  experiment: Experiment,
+  matches: (lot: ProduceLotMatch) => boolean,
+): string | null {
   for (const slot of experiment.workbench.slots) {
     const surfaceLot = (slot.surfaceProduceLots ?? []).find(matches);
     if (surfaceLot) {
@@ -369,7 +373,20 @@ function produceSourceAnchor(experiment: Experiment, states: ProduceMaterialKind
   const containingWidget = experiment.workspace.widgets.find((widget) =>
     (widget.produceLots ?? []).some(matches),
   );
-  return containingWidget ? `widget-${containingWidget.id}` : "widget-workbench";
+  return containingWidget ? `widget-${containingWidget.id}` : null;
+}
+
+function produceSourceAnchor(experiment: Experiment, states: ProduceMaterialKind[]) {
+  const matches = (lot: ProduceLotMatch) =>
+    states.includes(lot.materialState ?? materialStateForLot(experiment, lot.id) ?? "whole");
+  // The tutorial is about the sample the laboratory received. Taking the first
+  // lot in scan order points at whatever the learner happened to conjure from
+  // the basket instead — wrong all along, but invisible while every lot was an
+  // apple that looked exactly like the real one. Debug presets conjure all their
+  // material and have no received lot, so an unrestricted scan still answers.
+  const received = (lot: ProduceLotMatch & { provenance?: ProduceProvenance }) =>
+    lot.provenance === "reception" && matches(lot);
+  return scanForProduceLot(experiment, received) ?? scanForProduceLot(experiment, matches) ?? "widget-workbench";
 }
 
 // A tube the simulation will never let the learner finish: the QuEChERS salts have

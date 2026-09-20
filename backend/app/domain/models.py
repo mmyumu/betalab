@@ -568,6 +568,14 @@ class ProduceLot:
     #: know the code.
     label_code: str | None = None
     label_index: int | None = None
+    #: How this material came to exist. ``"reception"`` is the sample the
+    #: laboratory actually received, in its sealed bag — the one an analysis is
+    #: *about*. Everything else is conjured: created from the basket by hand, or
+    #: by a debug preset. A client that has to point at the sample under
+    #: analysis must select on this and not on the label, which is prose.
+    #: Anything persisted before this field existed reads as conjured, which
+    #: leaves such an experiment behaving exactly as it did.
+    provenance: Literal["reception", "conjured"] = "conjured"
     # Immutable residue profile set at lot creation (µg/kg per compound).
     pesticide_residues: dict[str, float] = field(default_factory=dict)
 

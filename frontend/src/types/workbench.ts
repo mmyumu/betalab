@@ -71,6 +71,7 @@ export type ExperimentWorkspaceWidgetId =
 export type ExperimentWorkspaceWidgetType = "workbench" | "trash" | WorkspaceWidgetType;
 export type WidgetAnchor = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 export type ProduceLotType = string;
+export type ProduceProvenance = "reception" | "conjured";
 export type ProduceMaterialKind = "whole" | "cut" | "ground" | "slurry" | "waste";
 export type DragEntityKind =
   | "tool"
@@ -825,6 +826,13 @@ export type ExperimentProduceLot = {
   labelCode?: string | null;
   labelIndex?: number | null;
   produceType: ProduceLotType;
+  /**
+   * How this material came to exist. `"reception"` is the sample the laboratory
+   * received; anything else was conjured from the basket or by a debug preset.
+   * The normalizer always fills it — it is optional only so hand-built fixtures
+   * need not state it, and absence reads as "not the received sample".
+   */
+  provenance?: ProduceProvenance;
   residualCo2MassG?: number;
   temperatureC?: number;
   totalMassG: number;

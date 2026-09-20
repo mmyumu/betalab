@@ -676,6 +676,42 @@ describe("calibration sample tutorial", () => {
     expect(getTutorialStepPresentation(tutorialStep, state).action?.kind).toBe("drag");
   });
 
+  it("keeps pointing at the received sample when a second lot exists", () => {
+    // The learner conjured a lot from the basket mid-chapter. The tutorial is
+    // about the sample the laboratory received, so it must ignore the other one
+    // — whatever commodity it happens to be.
+    const state = experiment({
+      produceMaterialStates: [
+        { id: "state_1", produceLotId: "lot_conjured", materialState: "cut" },
+        { id: "state_2", produceLotId: "lot_received", materialState: "cut" },
+      ],
+      workspace: {
+        produceBasketLots: [
+          { id: "lot_conjured", label: "Lemons", produceType: "lemon", totalMassG: 900, unitCount: 6, isDraggable: true, allowedDropTargets: [], materialState: "cut", provenance: "conjured" },
+          { id: "lot_received", label: "Apples", produceType: "apple", totalMassG: 2500, unitCount: 12, isDraggable: true, allowedDropTargets: [], materialState: "cut", provenance: "reception" },
+        ],
+        widgets: widgetIds.map((id) => widget(id, { isPresent: id === "grinder" })),
+      },
+    });
+    const tutorialStep = calibrationSampleTutorial.steps.find((entry) => entry.id === "grind-sample")!;
+
+    expect(tutorialStep.anchor(state)).toBe("basket-produce-lot_received");
+  });
+
+  it("falls back to any matching lot when none was received", () => {
+    // Debug presets conjure their material: there is no reception lot to prefer.
+    const state = experiment({
+      produceMaterialStates: [{ id: "state_1", produceLotId: "lot_1", materialState: "cut" }],
+      workspace: {
+        produceBasketLots: [{ id: "lot_1", label: "Apples", produceType: "apple", totalMassG: 2500, unitCount: 12, isDraggable: true, allowedDropTargets: [], materialState: "cut", provenance: "conjured" }],
+        widgets: widgetIds.map((id) => widget(id, { isPresent: id === "grinder" })),
+      },
+    });
+    const tutorialStep = calibrationSampleTutorial.steps.find((entry) => entry.id === "grind-sample")!;
+
+    expect(tutorialStep.anchor(state)).toBe("basket-produce-lot_1");
+  });
+
   it("shows novice cooling and power micro-actions for the grinder", () => {
     const grinderState = (temperatureC: number, remainingMs = 0) => experiment({
       workspace: {

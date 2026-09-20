@@ -304,6 +304,7 @@ class ProduceLotSchema(BaseModel):
     unit_count: int | None = None
     label_code: str | None = None
     label_index: int | None = None
+    provenance: Literal["reception", "conjured"] = "conjured"
     pesticide_residues: dict[str, float] = Field(default_factory=dict)
 
     @computed_field

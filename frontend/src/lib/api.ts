@@ -2929,6 +2929,7 @@ function normalizeProduceLot(
           ? Number(lot.label_index)
           : null,
     produceType: String(lot.produceType ?? lot.produce_type) as ExperimentProduceLot["produceType"],
+    provenance: (lot.provenance ?? "conjured") as ExperimentProduceLot["provenance"],
     residualCo2MassG: Number(
       stateRecord?.residualCo2MassG ?? lot.residualCo2MassG ?? lot.residual_co2_mass_g ?? 0,
     ),

@@ -99,6 +99,8 @@ def build_received_sampling_bag(label: str = "Sealed sampling bag") -> Workbench
         label="Orchard apple lot",
         label_code="orchard_apple_lot",
         produce_type="apple",
+        # The sample the laboratory received: the one every step downstream is about.
+        provenance="reception",
         total_mass_g=sample_spec.actual_mass_g,
         unit_count=sample_spec.unit_count,
         pesticide_residues=generate_pesticide_residues("apple", generator),
