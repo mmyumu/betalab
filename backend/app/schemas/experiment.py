@@ -93,6 +93,7 @@ class InjectionContextSchema(BaseModel):
     source_tube_id: str
     sample_mass_g: float
     extract_volume_ml: float
+    produce_type: str = "apple"
     effective_residues_ug_per_kg: dict[str, float] = Field(default_factory=dict)
     sample_true_mass_g: float | None = Field(default=None, exclude=True)
     extraction_result: QuechersExtractionResultSchema | None = None

@@ -6,6 +6,7 @@ import random
 
 import pytest
 
+from app.domain.matrix_profiles import APPLE_MATRIX_PROFILE
 from app.domain.models import InjectionContext, QuechersExtractionResult
 from app.domain.mrm_reference import INTERNAL_STANDARD_COMPOUND_ID
 from app.schemas.experiment import QuechersExtractionResultSchema
@@ -159,29 +160,29 @@ class TestMatrixSuppression:
     """Co-eluting matrix competes for charge, so an extract sees less than a standard."""
 
     def test_a_standard_in_pure_solvent_is_never_suppressed(self) -> None:
-        assert PhysicalSimulationService.matrix_suppression_factor(0.0, 402.0) == 1.0
+        assert PhysicalSimulationService.matrix_suppression_factor(0.0, 402.0, profile=APPLE_MATRIX_PROFILE) == 1.0
 
     def test_a_loaded_extract_loses_signal(self) -> None:
-        assert PhysicalSimulationService.matrix_suppression_factor(1.0, 402.0) < 0.8
+        assert PhysicalSimulationService.matrix_suppression_factor(1.0, 402.0, profile=APPLE_MATRIX_PROFILE) < 0.8
 
     def test_diluting_the_extract_recovers_response(self) -> None:
         """The trade-off behind dilute-and-shoot: less matrix, more of the signal."""
-        loaded = PhysicalSimulationService.matrix_suppression_factor(1.0, 402.0)
-        diluted = PhysicalSimulationService.matrix_suppression_factor(0.1, 402.0)
+        loaded = PhysicalSimulationService.matrix_suppression_factor(1.0, 402.0, profile=APPLE_MATRIX_PROFILE)
+        diluted = PhysicalSimulationService.matrix_suppression_factor(0.1, 402.0, profile=APPLE_MATRIX_PROFILE)
 
         assert diluted > loaded
         assert diluted == pytest.approx(1.0, abs=0.05)
 
     def test_compounds_eluting_among_the_waxes_are_hit_hardest(self) -> None:
-        clean_middle = PhysicalSimulationService.matrix_suppression_factor(1.0, 402.0)
-        late = PhysicalSimulationService.matrix_suppression_factor(1.0, 612.0)
+        clean_middle = PhysicalSimulationService.matrix_suppression_factor(1.0, 402.0, profile=APPLE_MATRIX_PROFILE)
+        late = PhysicalSimulationService.matrix_suppression_factor(1.0, 612.0, profile=APPLE_MATRIX_PROFILE)
 
         assert late < clean_middle
 
     def test_an_unknown_elution_moment_gets_the_average_matrix(self) -> None:
         """Never assume the void, where suppression is worst."""
-        unknown = PhysicalSimulationService.matrix_suppression_factor(1.0, None)
-        void = PhysicalSimulationService.matrix_suppression_factor(1.0, 0.0)
+        unknown = PhysicalSimulationService.matrix_suppression_factor(1.0, None, profile=APPLE_MATRIX_PROFILE)
+        void = PhysicalSimulationService.matrix_suppression_factor(1.0, 0.0, profile=APPLE_MATRIX_PROFILE)
 
         assert unknown > void
         assert unknown == pytest.approx(1.0 / 1.33, rel=1e-3)
@@ -196,8 +197,8 @@ class TestTheStandardOnlyCorrectsWhatCoElutesWithIt:
     """The reason a non-co-eluting internal standard is a weak correction."""
 
     def _corrected_ratio(self, retention_time_s: float, matrix_load: float) -> float:
-        istd = PhysicalSimulationService.matrix_suppression_factor(matrix_load, 396.0)
-        analyte = PhysicalSimulationService.matrix_suppression_factor(matrix_load, retention_time_s)
+        istd = PhysicalSimulationService.matrix_suppression_factor(matrix_load, 396.0, profile=APPLE_MATRIX_PROFILE)
+        analyte = PhysicalSimulationService.matrix_suppression_factor(matrix_load, retention_time_s, profile=APPLE_MATRIX_PROFILE)
         return analyte / istd
 
     def test_a_co_eluting_compound_is_corrected_almost_perfectly(self) -> None:
@@ -216,21 +217,21 @@ class TestDirtRaisesTheBackground:
     """Grime is diverse junk in tiny mass: it costs signal-to-noise, not response."""
 
     def test_a_clean_preparation_leaves_the_background_alone(self) -> None:
-        assert PhysicalSimulationService.background_scale(0.0, 402.0) == 1.0
+        assert PhysicalSimulationService.background_scale(0.0, 402.0, profile=APPLE_MATRIX_PROFILE) == 1.0
 
     def test_normal_container_contact_stays_invisible(self) -> None:
         # A 10 g lot picks up ~0.1 mg, and the poured aliquot a tenth of that.
-        assert PhysicalSimulationService.background_scale(0.01, 402.0) < 1.1
+        assert PhysicalSimulationService.background_scale(0.01, 402.0, profile=APPLE_MATRIX_PROFILE) < 1.1
 
     def test_a_contaminated_fraction_lifts_the_background_visibly(self) -> None:
         contaminated = PhysicalSimulationService.contaminated_fraction_impurity_mg * 0.1
 
-        assert PhysicalSimulationService.background_scale(contaminated, 402.0) > 1.2
+        assert PhysicalSimulationService.background_scale(contaminated, 402.0, profile=APPLE_MATRIX_PROFILE) > 1.2
 
     def test_the_background_rises_where_the_matrix_elutes(self) -> None:
-        void = PhysicalSimulationService.background_scale(0.11, 30.0)
-        middle = PhysicalSimulationService.background_scale(0.11, 402.0)
-        waxes = PhysicalSimulationService.background_scale(0.11, 612.0)
+        void = PhysicalSimulationService.background_scale(0.11, 30.0, profile=APPLE_MATRIX_PROFILE)
+        middle = PhysicalSimulationService.background_scale(0.11, 402.0, profile=APPLE_MATRIX_PROFILE)
+        waxes = PhysicalSimulationService.background_scale(0.11, 612.0, profile=APPLE_MATRIX_PROFILE)
 
         assert middle < waxes < void
 

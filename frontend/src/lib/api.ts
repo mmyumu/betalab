@@ -2226,6 +2226,7 @@ function normalizeBenchTool(
         | undefined;
       return {
         sourceTubeId: String(raw.sourceTubeId ?? raw.source_tube_id ?? ""),
+        produceType: String(raw.produceType ?? raw.produce_type ?? "apple"),
         sampleMassG: Number(raw.sampleMassG ?? raw.sample_mass_g ?? 0),
         extractVolumeml: Number(raw.extractVolumeMl ?? raw.extract_volume_ml ?? 10),
         effectiveResiduesUgPerKg: (raw.effectiveResiduesUgPerKg ??

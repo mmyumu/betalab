@@ -16,6 +16,7 @@ from app.domain.acquisition_methods import (
     APPLE_PESTICIDES_MRM_V1,
     APPLE_PESTICIDES_MRM_V1_ID,
 )
+from app.domain.matrix_profiles import APPLE_MATRIX_PROFILE
 from app.domain.models import (
     CalibrationContext,
     InjectionContext,
@@ -1576,6 +1577,7 @@ class TestSampleResponseInvariants:
         suppression = PhysicalSimulationService.matrix_suppression_factor(
             PhysicalSimulationService.matrix_load_g_per_ml(10.0, extract_true),
             _reference_retention_time_s("boscalid"),
+            profile=APPLE_MATRIX_PROFILE,
         )
         expected = (true_effective * 10.0 * extraction_manip * suppression) / extract_true
         assert responses["boscalid"] == pytest.approx(expected, rel=0.02)
@@ -1609,6 +1611,7 @@ class TestSampleResponseInvariants:
         suppression = PhysicalSimulationService.matrix_suppression_factor(
             PhysicalSimulationService.matrix_load_g_per_ml(10.0, 10.0),
             _reference_retention_time_s("boscalid"),
+            profile=APPLE_MATRIX_PROFILE,
         )
         # 100 ug/kg over 10 g is 1 ug, i.e. 1000 ng, in 10 mL of extract.
         assert responses["boscalid"] == pytest.approx(100.0 * suppression, rel=0.02)

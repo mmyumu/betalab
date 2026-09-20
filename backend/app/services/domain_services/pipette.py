@@ -78,6 +78,8 @@ def _scaled_injection_context(
         ),
         extract_volume_ml=round(extract_volume_ml, 3),
         effective_residues_ug_per_kg=dict(context.effective_residues_ug_per_kg),
+        # Splitting an extract does not change what it was extracted from.
+        produce_type=context.produce_type,
         extraction_result=context.extraction_result,
         istd_volume_ml=round(context.istd_volume_ml * ratio, 4) if context.istd_volume_ml else None,
         istd_reference_conc_ng_per_ml=context.istd_reference_conc_ng_per_ml,

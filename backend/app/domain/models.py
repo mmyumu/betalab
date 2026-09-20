@@ -204,6 +204,11 @@ class InjectionContext:
     foreign_matter_mass_mg: float = 0.0
     extract_true_volume_ml: float | None = None  # hidden true acetonitrile volume; None -> falls back to extract_volume_ml
     istd_true_volume_ml: float | None = None  # hidden true ISTD volume; None -> falls back to istd_volume_ml
+    #: Which commodity this extract came from. It selects the matrix the
+    #: injection meets in the source, so the same load suppresses differently in
+    #: an apple and in a lemon. ``"apple"`` on an extract snapshotted before
+    #: commodities existed, which is what it was.
+    produce_type: str = "apple"
     #: The weighing as it happened, at the scale of the *tube*. The fields above
     #: are rescaled every time the extract is split, which keeps the
     #: concentration right but turns a 10 g test portion into "1 g" once a 1 mL

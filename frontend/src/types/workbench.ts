@@ -481,6 +481,8 @@ export type QuechersExtractionResult = {
 
 export type InjectionContext = {
   sourceTubeId: string;
+  /** Commodity the extract came from; it selects the matrix in the source. */
+  produceType: string;
   sampleMassG: number;
   extractVolumeml: number;
   effectiveResiduesUgPerKg: Record<string, number>;

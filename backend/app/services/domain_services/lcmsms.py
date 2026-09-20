@@ -12,6 +12,7 @@ from app.domain.acquisition_methods import (
 )
 from app.domain.dnd_rules import can_tool_seal
 from app.domain.journal_codes import JournalCode
+from app.domain.matrix_profiles import APPLE_MATRIX_PROFILE, get_matrix_profile
 from app.domain.models import (
     CalibrationContext,
     Experiment,
@@ -262,6 +263,9 @@ def build_extract_injection_context(
 
     return InjectionContext(
         source_tube_id=tube.id,
+        # Every fraction in one tube comes from one commodity: the lot behind the
+        # first is the matrix this extract will meet in the source.
+        produce_type=all_lots[0].produce_type if all_lots else "apple",
         sample_mass_g=round(
             sample_mass_g if sample_mass_g is not None else total_sample_mass_g * volume_ratio,
             4,
@@ -496,6 +500,11 @@ class RunSequenceService(WriteDomainService[RunSequenceRequest]):
                 # — but draws nothing, so every channel records baseline.
                 held_ml = _vial_total_volume_ml(vial)
                 is_dry = held_ml > 0 and held_ml - VIAL_DEAD_VOLUME_ML < configured.injection_volume_ul / 1000.0
+                # Only an extract carries a commodity. A standard is prepared in
+                # clean solvent and an empty vial holds nothing, so neither has a
+                # matrix to suppress or to lift the background with; the profile
+                # they carry is never consulted, since both also carry no grime.
+                matrix_profile = APPLE_MATRIX_PROFILE
                 if is_dry:
                     status = "insufficient_volume"
                     responses = {}
@@ -503,7 +512,6 @@ class RunSequenceService(WriteDomainService[RunSequenceRequest]):
                 elif vial.calibration_context is not None:
                     status = "calibration"
                     responses = _compute_calibration_responses(vial, vial.calibration_context)
-                    # A standard is prepared in clean solvent: no grime, no matrix.
                     foreign_matter_mg = 0.0
                 elif vial.injection_context is None:
                     status = "no_extract_context"
@@ -513,6 +521,7 @@ class RunSequenceService(WriteDomainService[RunSequenceRequest]):
                     status = "ok"
                     responses = _compute_sample_responses(vial.injection_context)
                     foreign_matter_mg = vial.injection_context.foreign_matter_mass_mg
+                    matrix_profile = get_matrix_profile(vial.injection_context.produce_type)
 
                 if not is_dry:
                     _draw_injection_volume(vial, configured.injection_volume_ul)
@@ -527,6 +536,7 @@ class RunSequenceService(WriteDomainService[RunSequenceRequest]):
                     self._rng,
                     foreign_matter_mg,
                     configured.injection_volume_ul,
+                    matrix_profile,
                 )
                 injections.append(
                     InjectionMeasurement(
@@ -743,6 +753,7 @@ def apply_prepared_extract(
         extract_volume_ml=round(aliquot_ml, 3),
         extract_true_volume_ml=round(aliquot_ml, 6),
         effective_residues_ug_per_kg=generate_pesticide_residues("apple"),
+        produce_type="apple",
         extraction_result=QuechersExtractionResult(
             extraction_manip_factor=recovery,
             # The standard was added before the solvent, so it shares the tube's
@@ -818,9 +829,7 @@ def _as_this_injection_shows_it(responses: dict[str, float]) -> dict[str, float]
     spray = PhysicalSimulationService.draw_injection_response()
     return {
         compound_id: round(
-            PhysicalSimulationService.saturated_response(concentration)
-            * spray
-            * PhysicalSimulationService.draw_channel_response(),
+            PhysicalSimulationService.saturated_response(concentration) * spray * PhysicalSimulationService.draw_channel_response(),
             6,
         )
         for compound_id, concentration in responses.items()
@@ -895,6 +904,9 @@ def _compute_sample_responses(ctx: InjectionContext) -> dict[str, float]:
     # How much sample each injected millilitre carries. A calibration standard
     # in pure solvent has none, which is why it is never suppressed.
     matrix_load = PhysicalSimulationService.matrix_load_g_per_ml(sample_true_mass_g, extract_true_v)
+    # What the load is made of. An apple and a lemon at one gram per millilitre
+    # do not compete for charge the same way, and the standard cannot know it.
+    matrix_profile = get_matrix_profile(ctx.produce_type)
 
     for compound_id, true_effective_ug_per_kg in ctx.effective_residues_ug_per_kg.items():
         # Pesticide amount in the extract, in nanograms. µg/kg times grams already
@@ -904,7 +916,9 @@ def _compute_sample_responses(ctx: InjectionContext) -> dict[str, float]:
         pesticide_amount_ng = true_effective_ug_per_kg * sample_true_mass_g
 
         env_pest = random.gauss(1.0, ENV_NOISE_SIGMA)
-        suppression = PhysicalSimulationService.matrix_suppression_factor(matrix_load, _reference_retention_time_s(compound_id))
+        suppression = PhysicalSimulationService.matrix_suppression_factor(
+            matrix_load, _reference_retention_time_s(compound_id), profile=matrix_profile
+        )
         # Concentration in the extract using the TRUE delivered solvent volume
         pesticide_conc = (pesticide_amount_ng * extraction_manip * sampling_bias * suppression) / extract_true_v
         responses[compound_id] = round(pesticide_conc * env_pest, 6)
@@ -918,7 +932,7 @@ def _compute_sample_responses(ctx: InjectionContext) -> dict[str, float]:
         # The standard is suppressed too, but at *its own* retention time. That is
         # why it corrects a co-eluting compound well and a distant one badly.
         istd_suppression = PhysicalSimulationService.matrix_suppression_factor(
-            matrix_load, _reference_retention_time_s(INTERNAL_STANDARD_COMPOUND_ID)
+            matrix_load, _reference_retention_time_s(INTERNAL_STANDARD_COMPOUND_ID), profile=matrix_profile
         )
         istd_conc = (istd_amount_ng_true * istd_manip * istd_suppression) / extract_true_v
         responses[INTERNAL_STANDARD_COMPOUND_ID] = round(istd_conc * random.gauss(1.0, ENV_NOISE_SIGMA), 6)

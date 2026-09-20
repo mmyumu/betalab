@@ -30,6 +30,7 @@ import random
 from math import ceil, cos, exp, pi, sqrt
 
 from app.domain.acquisition_methods import AcquisitionMethod, MrmTransition
+from app.domain.matrix_profiles import APPLE_MATRIX_PROFILE, MatrixProfile
 from app.domain.models import TraceAcquisitionMetadata, TransitionTrace
 from app.domain.mrm_reference import (
     DEFAULT_PEAK_PROFILE,
@@ -310,6 +311,7 @@ def generate_transition_traces(
     rng: random.Random,
     foreign_matter_mass_mg: float = 0.0,
     injection_volume_ul: float = NOMINAL_INJECTION_VOLUME_UL,
+    matrix_profile: MatrixProfile = APPLE_MATRIX_PROFILE,
 ) -> list[TransitionTrace]:
     """Record one trace per transition declared by ``method``.
 
@@ -325,6 +327,9 @@ def generate_transition_traces(
             signal-to-noise rather than response.
         injection_volume_ul: How much extract reached the column. It sets the
             amount injected, and past a point widens the band it arrives in.
+        matrix_profile: The commodity the extract came from. It decides *when*
+            the grime shows up in the background — citrus peel oils lift the end
+            of the gradient where apple lifts almost nothing.
     """
     # Injecting twice as much puts twice as much on column, so the peak *area*
     # doubles. Its height does not follow when the band also widens: the same
@@ -378,7 +383,7 @@ def generate_transition_traces(
         for time_s in times_s:
             # Background follows the matrix: a dirty extract lifts the trace near
             # the void and again among the waxes, and takes its noise with it.
-            dirt = PhysicalSimulationService.background_scale(foreign_matter_mass_mg, time_s)
+            dirt = PhysicalSimulationService.background_scale(foreign_matter_mass_mg, time_s, profile=matrix_profile)
             intensity = BASELINE_COUNTS * dirt + rng.gauss(0.0, BASELINE_NOISE_SIGMA * dirt)
             if peak_height > 0.0:
                 offset = time_s - centre_s

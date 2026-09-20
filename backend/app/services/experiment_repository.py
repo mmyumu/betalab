@@ -753,6 +753,7 @@ def _deserialize_injection_context(context_schema) -> InjectionContext | None:
     )
     return InjectionContext(
         source_tube_id=context_schema.source_tube_id,
+        produce_type=context_schema.produce_type,
         sample_mass_g=context_schema.sample_mass_g,
         sample_true_mass_g=context_schema.sample_true_mass_g,
         extract_volume_ml=context_schema.extract_volume_ml,
