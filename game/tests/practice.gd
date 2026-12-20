@@ -1,0 +1,40 @@
+extends "res://tests/hands.gd"
+
+func exercise() -> void:
+	await wait_steps(8)
+	var menu = game.options
+	menu.show_pause()
+	menu.toggle_mode()
+	verify(menu.practice_button.visible,"Free practice available")
+	if "--shots" in OS.get_cmdline_user_args(): await shot("beta-free")
+	menu.practice_button.pressed.emit()
+	await wait_steps(60)
+	var p = game.prep
+	var w = p.w
+	var a = p.analysis
+	verify(not p.capped and a.sample.residual>0 and p.batch.tube==10,"Cold practice ready")
+	if "--shots" in OS.get_cmdline_user_args(): await shot("beta-cold")
+	await take(w.cap)
+	await put(w.tube.position)
+	verify(p.capped,"Premature closure")
+	await wait_steps(455)
+	verify(a.sample.popped and not p.capped,"Cold practice pops")
+	await wait_steps(180)
+	verify(game.spray.stains.size()>0,"Visible spray")
+	var count: int = game.spray.stains.size()
+	verify(Notebook.save(game,SAVE)==OK and Notebook.restore(game,SAVE)==OK,"Save spray")
+	verify(game.spray.stains.size()==count,"Restore stains")
+	game.restart()
+	await move_to(2.1,1.8)
+	point(Vector3(3.33,0.65,2.32))
+	if "--shots" in OS.get_cmdline_user_args(): await shot("beta-corner")
+	await move_to(-2.87,1.84)
+	point(Vector3(-2.87,1.29,-0.18))
+	if "--shots" in OS.get_cmdline_user_args(): await shot("beta-bath")
+	click(w.cryo.position)
+	verify(a.sample.cold,"Cryogenic control accessible")
+	menu.open_journal()
+	a.lc.open()
+	if "--shots" in OS.get_cmdline_user_args(): await shot("beta-method")
+	menu.close()
+	quit(1 if failures else 0)

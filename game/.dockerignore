@@ -1,0 +1,6 @@
+.godot*
+dist
+tests
+*.md
+**/*.uid
+**/*.import
