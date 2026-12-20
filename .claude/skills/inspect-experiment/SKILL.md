@@ -14,22 +14,22 @@ the API and never writes to the database.
 ## Command
 
 ```bash
-uv run --directory backend python ../.claude/skills/inspect-experiment/scripts/inspect_experiment.py [OPTIONS]
+uv run --directory web/backend python ../../.claude/skills/inspect-experiment/scripts/inspect_experiment.py [OPTIONS]
 ```
 
-Run it from the repository root. `--directory backend` is what makes `app.*`
+Run it from the repository root. `--directory web/backend` is what makes `app.*`
 importable — the script imports the simulation constants and the hidden reference
 transition catalog rather than re-hardcoding them, so the report always reflects
-the current model. That flag also moves the working directory into `backend/`,
-which is why the script path is prefixed with `../` and why `--db` defaults are
-relative to `backend/`.
+the current model. That flag also moves the working directory into `web/backend/`,
+which is why the script path is prefixed with `../../` and why `--db` defaults are
+relative to `web/backend/`.
 
 | Option | Effect |
 |---|---|
 | *(none)* | inspect the most recently updated experiment |
 | `--list` | list stored experiments (id, updated_at, status, run count, name) and exit |
 | `--experiment <id>` | inspect a specific experiment |
-| `--db <path>` | point at another snapshot (default `data/experiments.sqlite3`, relative to `backend/`) |
+| `--db <path>` | point at another snapshot (default `data/experiments.sqlite3`, relative to `web/backend/`) |
 
 ## Arguments
 

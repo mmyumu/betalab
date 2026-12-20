@@ -9,7 +9,7 @@ Run the betalab quality toolchain and summarize the result clearly.
 
 ## Scope
 
-Backend commands run from `backend/`:
+Backend commands run from `web/backend/`:
 
 - `uv run ruff check app tests`
 - `uv run ruff format --check app tests`
@@ -17,7 +17,7 @@ Backend commands run from `backend/`:
 - `uvx bandit -r app`
 - `uv run pytest --cov=app --cov-report=term-missing tests`
 
-Frontend commands run from `frontend/`:
+Frontend commands run from `web/frontend/`:
 
 - `pnpm build`
 - `pnpm test`

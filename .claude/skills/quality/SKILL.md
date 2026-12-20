@@ -11,7 +11,7 @@ Run **all** configured quality tools for the betalab project and produce a struc
 
 ## Tools inventory
 
-### Backend (`cd backend`)
+### Backend (`cd web/backend`)
 | Command | Role |
 |---------|------|
 | `uv run ruff check app tests` | Lint (pyflakes, isort, bugbear, pyupgrade…) |
@@ -20,7 +20,7 @@ Run **all** configured quality tools for the betalab project and produce a struc
 | `uvx bandit -r app` | Security scan (OWASP-style) |
 | `uv run pytest --cov=app --cov-report=term-missing tests` | Tests + coverage |
 
-### Frontend (`cd frontend`)
+### Frontend (`cd web/frontend`)
 | Command | Role |
 |---------|------|
 | `pnpm build` | TypeScript type check + ESLint (via Next.js) |

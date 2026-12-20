@@ -1,0 +1,543 @@
+extends "res://scripts/receiving_room.gd"
+
+const MINUTES_PER_SECOND := 0.5
+const DUE := [240,180,360]
+var orders := []
+var active := -1
+var selected := -1
+var opened := false
+var clock := 0.0
+var motions: Array[Tween] = []
+var door_tween: Tween
+var beam: MeshInstance3D
+var focus: Object
+var shelf := -1
+var door_blocked := false
+var placing_on_tray := false
+var legacy := false
+
+func setup(parent) -> void:
+	super.setup(parent)
+	beam = F.disc(self,Vector3.ZERO,0.004,1.0,"ff5148")
+	beam.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	reset()
+
+func code(i: int) -> String:
+	return "PV-%03d" % (241+i)
+
+func log_event(i: int, words: String) -> void:
+	orders[i].events.append("%02d:%02d   %s" % [int(clock)/60,int(clock)%60,words])
+	if orders[i].events.size()>20: orders[i].events.pop_front()
+	lab.hud.tone(740,0.09)
+	refresh()
+
+func set_body(body: RigidBody3D, at: Vector3, show_body := true, fixed := false) -> void:
+	body.transform = Transform3D(Basis.IDENTITY,at)
+	body.freeze = fixed or not show_body
+	body.visible = show_body
+	body.collision_layer = 1 if show_body else 0
+	body.collision_mask = body.collision_layer
+	body.sleeping = false
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
+	body.reset_physics_interpolation()
+
+func reset() -> void:
+	for motion in motions: motion.kill()
+	motions.clear()
+	if door_tween: door_tween.kill()
+	legacy = false
+	clock = 0
+	opened = false
+	door.rotation.y = 0
+	active = -1
+	selected = -1
+	orders.clear()
+	clear_aim()
+	meter_text.text = "°C"
+	for obj in objects:
+		set_body(obj,obj.get_meta("home"),obj in [gun,meter] or obj in boxes)
+	for i in 3:
+		orders.append({"open":false,"empty":false,"read":false,"checked":false,"measured":-1.0,"registered":false,"arrival_scan":-1.0,
+			"printed":false,"label":-1,"temp":6.0+i,"warm":0.0,"cold":-1,"done":false,"events":[],"unpacked":false})
+		flaps[i].rotation.x = 0
+		lab.prep.hide_item(lab.prep.fruits[i],true)
+		boxes[i].mass = 0.988
+		var shape: CollisionShape3D = boxes[i].get_child(0)
+		shape.shape.size.y = 0.372
+		shape.position.y = 0
+	refresh()
+
+func clear_aim() -> void:
+	door_blocked = false
+	focus = null
+	shelf = -1
+	placing_on_tray = false
+	if beam: beam.visible = false
+
+func refresh() -> void:
+	for i in 3:
+		var s: Dictionary = orders[i]
+		stickers[i].visible = s.label>=0
+		if s.label>=0: receipts[i].text = "R%02d" % (s.label+1)
+	if active>=0 and not legacy:
+		var s: Dictionary = orders[active]
+		var b = lab.prep.batch
+		b.lot = active
+		b.received = s.registered
+		b.intake_flags.clear()
+		if not s.read: b.intake_flags.append("Bon non consulté")
+		if active==2: b.intake_flags.append("Scellé rompu à l’arrivée")
+		if not s.checked: b.intake_flags.append("État du sachet non vérifié")
+		if s.measured<0: b.intake_flags.append("Température non relevée")
+		elif s.measured>12: b.intake_flags.append("Température à vérifier")
+		if s.label<0: b.intake_flags.append("Étiquette absente")
+		elif s.label!=active: b.intake_flags.append("Erreur d’identité du lot")
+		if s.warm>=60: b.intake_flags.append("Attente prolongée hors froid")
+		if remaining(active)<0: b.intake_flags.append("Délai de réception dépassé")
+
+func tick(dt: float) -> void:
+	var previous := int(clock)
+	clock += dt*MINUTES_PER_SECOND
+	for s in orders:
+		if s.done: continue
+		var refrigerated: bool = s.cold>=0 and not opened
+		s.temp = move_toward(s.temp,4.0 if refrigerated else 21.0,dt*(0.14 if refrigerated else 0.045))
+		if not refrigerated and s.temp>12 and not s.unpacked: s.warm += dt*MINUTES_PER_SECOND
+	if previous!=int(clock): refresh()
+	if not lab.held: clear_aim()
+
+func open_box(i: int) -> void:
+	var box: RigidBody3D = boxes[i]
+	orders[i].open = true
+	box.freeze = true
+	box.mass = 0.410
+	var shape: CollisionShape3D = box.get_child(0)
+	shape.shape.size.y = 0.035
+	shape.position.y = -0.17
+	var tween: Tween = flaps[i].create_tween()
+	motions.append(tween)
+	tween.tween_property(flaps[i],"rotation:x",-1.94,0.32).set_trans(Tween.TRANS_SINE)
+	set_body(bags[i],box.to_global(Vector3(0,-0.021,0)),true,true)
+	set_body(forms[i],box.to_global(Vector3(0,0.124,0)),true,true)
+	bags[i].basis = box.basis
+	forms[i].basis = box.basis
+	selected = i
+	log_event(i,"Ouverture du colis")
+
+func scan(i: int) -> void:
+	selected = i
+	var s: Dictionary = orders[i]
+	if active==i and s.unpacked and not s.registered: lab.prep.batch.early = true
+	if not s.registered: s.arrival_scan = clock
+	s.registered = true
+	log_event(i,"Enregistrement LIMS • R%02d" % (i+1))
+	lab.prep.refresh()
+	lab.prep.message(code(i)+" enregistré   •   R%02d" % (i+1))
+
+func print_tag() -> void:
+	if selected<0 or not orders[selected].registered:
+		lab.prep.message("Scanne un code-barres avant l’impression.")
+		return
+	if orders[selected].printed:
+		lab.prep.message("Étiquette déjà imprimée pour "+code(selected))
+		return
+	orders[selected].printed = true
+	var tag: RigidBody3D = tags[selected]
+	set_body(tag,printer.position+Vector3(0,0.033,0.178),true,true)
+	var motion := tag.create_tween()
+	motions.append(motion)
+	motion.tween_property(tag,"position:z",printer.position.z+0.259,0.25)
+	log_event(selected,"Impression de l’étiquette")
+
+func resting_bag(bag: RigidBody3D) -> bool:
+	if not bag.visible or bag.freeze or bag==lab.held or bag==lab.left: return false
+	# Sleeping bodies may stop reporting contacts. Check support on opening.
+	return bag.sleeping or (bag.linear_velocity.length()<0.05 and bag.get_contact_count()>0)
+
+func open_bag(bag: RigidBody3D) -> void:
+	if active>=0:
+		lab.prep.message("V01 est occupé. Tu peux conserver les autres lots au froid.")
+		return
+	if not resting_bag(bag):
+		lab.prep.message("Pose le sachet à plat avant de l’ouvrir.")
+		return
+	var space := bag.get_world_3d().direct_space_state
+	var base := bag.position-Vector3.UP*float(bag.get_meta("bottom"))
+	var positions: Array[Vector3] = []
+	# Check all three landing spots before changing the lot or removing the bag.
+	for j in 3:
+		var at: Vector3 = base+bag.basis*BAG_FRUIT[j]
+		var ray := PhysicsRayQueryParameters3D.create(at+Vector3.UP*0.04,at-Vector3.UP*0.04,1,[bag.get_rid()])
+		var hit := space.intersect_ray(ray)
+		if not hit or hit.normal.y<0.98 or hit.position.y<0.1:
+			lab.prep.message("Pose le sachet sur une surface plane, loin du bord.")
+			return
+		var apple: RigidBody3D = lab.prep.fruits[j]
+		var check := PhysicsShapeQueryParameters3D.new()
+		check.shape = apple.shape_owner_get_shape(apple.get_shape_owners()[0],0)
+		var landing: Vector3 = hit.position+Vector3.UP*(0.002+lab.grip.thickness(apple))
+		check.transform = Transform3D(Basis.IDENTITY,landing)
+		check.exclude = [bag.get_rid()]
+		check.collision_mask = 1
+		if space.intersect_shape(check,1):
+			lab.prep.message("Dégage la place autour du sachet.")
+			return
+		positions.append(landing)
+	_unpack_bag(bag.get_meta("order"),positions)
+	# Keep fruit upright as when placed by hand.
+	for apple in lab.prep.fruits:
+		apple.lock_rotation = true
+
+func _unpack_bag(i: int, positions: Array[Vector3]) -> void:
+	active = i
+	selected = i
+	var s: Dictionary = orders[i]
+	s.unpacked = true
+	s.cold = -1
+	lab.prep.batch.early = not s.registered
+	set_body(bags[i],bags[i].position,false)
+	for j in 3:
+		var apple: RigidBody3D = lab.prep.fruits[j]
+		set_body(apple,positions[j])
+	log_event(i,"Ouverture du sachet")
+	lab.prep.refresh()
+
+func toggle_door() -> void:
+	opened = not opened
+	if door_tween: door_tween.kill()
+	refresh()
+	door_tween = door.create_tween()
+	door_tween.tween_property(door,"rotation:y",1.48 if opened else 0.0,0.34)
+	lab.hud.tone(245,0.15)
+
+func click(obj: Object, hit: Dictionary, mouse: Vector2) -> bool:
+	if obj==door:
+		toggle_door()
+		return true
+	if obj==printer:
+		print_tag()
+		return true
+	if not obj is RigidBody3D or not obj.has_meta("delivery"): return false
+	var i: int = obj.get_meta("order")
+	if obj in boxes:
+		if orders[i].open and not orders[i].empty: return true
+		if not orders[i].open and obj.to_local(hit.position).y>0.17:
+			open_box(i)
+			return true
+	if obj in bags:
+		if orders[i].cold>=0:
+			if not opened: return true
+			orders[i].cold = -1
+			log_event(i,"Sortie du froid")
+		elif obj.to_local(hit.position).z < -0.128:
+			selected = i
+			orders[i].checked = true
+			var condition := "Scellé rompu à l’arrivée" if i==2 else "Scellé intact, fruits en bon état"
+			log_event(i,condition)
+			lab.prep.message(code(i)+"   •   "+condition)
+			return true
+	if obj in forms:
+		selected = i
+		orders[i].read = true
+		log_event(i,"Lecture du bon")
+	if obj in forms or obj in bags:
+		var other = forms[i] if obj in bags else bags[i]
+		var carton: RigidBody3D = boxes[i]
+		if not orders[i].empty and (not other.visible or other.position.distance_to(carton.position)>0.34):
+			orders[i].empty = true
+			var shape: CollisionShape3D = carton.get_child(0)
+			shape.shape.size.y = 0.372
+			shape.position.y = 0
+	obj.freeze = false
+	lab.pick_up(obj,mouse)
+	return true
+
+func door_clear() -> bool:
+	return opened and door.rotation.y>=1.47
+
+func extent_along(item: RigidBody3D, normal: Vector3) -> float:
+	if item.has_meta("delivery"):
+		var shape: CollisionShape3D = item.get_child(0)
+		var size: Vector3 = shape.shape.size
+		return (item.basis.inverse()*normal).abs().dot(size)*0.5
+	return item.get_meta("radius")
+
+# The glass swings with the door. Keep either hand on the viewer's side.
+func before_glass(item: RigidBody3D, target: Vector3) -> Vector3:
+	var eye := door.to_local(lab.camera.position)
+	var side := signf(eye.z)
+	var at := door.to_local(target)
+	if side==0 or at.z*side>=absf(eye.z): return target
+	var extent := extent_along(item,door.global_basis.z)
+	var gap := 0.045+extent
+	if at.z*side>=gap: return target
+	var hit := eye.lerp(at,clampf(eye.z/(eye.z-at.z),0,1))
+	if absf(hit.x-0.703)>0.703+extent or absf(hit.y-1.168)>0.86+extent: return target
+	at.z = side*gap
+	return door.to_global(at)
+
+func limit_reach(mouse: Vector2) -> void:
+	if lab.camera.position.x>COLD.x+3.8: return
+	var target: Vector3 = lab.target
+	var item: RigidBody3D = lab.held
+	if door_clear():
+		if shelf<0:
+			lab.target = before_glass(item,target)
+			if lab.target!=target: lab.target_ring.visible = false
+		return
+	# Keep the cold compartment inaccessible until the door finishes opening.
+	var extent := extent_along(item,Vector3.BACK)
+	var stop_z := door.position.z-0.045-extent
+	var behind := target.z>stop_z and absf(target.x-COLD.x)<0.71+extent
+	var eye: Vector3 = lab.camera.position
+	var front: Variant = Plane(Vector3.BACK,door.position.z).intersects_ray(eye,lab.camera.project_ray_normal(mouse))
+	door_blocked = behind or (front!=null and absf(front.x-COLD.x)<0.71 and front.y>0.3 and front.y<2.04 and eye.distance_to(front)<2.85)
+	if not door_blocked: return
+	lab.target.z = minf(target.z,stop_z)
+	lab.target_ring.visible = false
+	lab.grip.anchor.z = minf(lab.grip.anchor.z,stop_z)
+
+func guide(mouse: Vector2) -> bool:
+	clear_aim()
+	var item: RigidBody3D = lab.held
+	if not item.has_meta("delivery"): return false
+	lab.prep.destination = ""
+	lab.prep.analysis.dest = ""
+	lab.prep.deposits.ring.visible = false
+	var hit: Dictionary = lab.look(mouse)
+	focus = hit.get("collider")
+	var eye: Vector3 = lab.camera.position
+	var ray: Vector3 = lab.camera.project_ray_normal(mouse)
+	var point: Variant = Plane(Vector3.UP,0.918).intersects_ray(eye,ray)
+	var station_target: bool = point!=null and eye.distance_to(point)<2.78 and point.z<0.7 and point.z> -0.88
+	var target: Vector3 = point if station_target else eye+ray*0.92+Vector3.DOWN*0.29
+	if not station_target and hit and hit.normal.y>0.7:
+		target = hit.position
+		station_target = true
+	if station_target and item in bags and target.distance_to(TRAY)<0.51:
+		target = TRAY
+		placing_on_tray = true
+	if station_target and point!=null and item in boxes and point.distance_to(CHECK)<0.54:
+		target = CHECK+Vector3.UP*0.004
+		station_target = true
+	if item in bags and door_clear() and focus!=door and ray.z>0:
+		var front: Variant = Plane(Vector3.BACK,COLD.z-0.31).intersects_ray(eye,ray)
+		if front!=null and absf(front.x-COLD.x)<0.62 and front.y>0.28 and front.y<1.99 and front.distance_to(eye)<2.85:
+			shelf = clampi(floori((front.y-0.36)/0.5),0,2)
+			target = shelves[shelf].position+Vector3.UP*0.019
+			station_target = true
+	if focus==lab.balance.pan and hit.normal.y>0.7:
+		target = hit.position
+		station_target = true
+	lab.target_ring.scale = Vector3.ONE*clampf(float(item.get_meta("radius"))/0.098,0.4,1.8)
+	lab.grip.placement(lab,target)
+	if not station_target:
+		lab.target = target
+		lab.target_ring.visible = false
+	if (item==meter and focus in bags) or (item==gun and (focus in bags or focus in forms)):
+		item.rotation.y = lab.camera.rotation.y
+		lab.target = eye+lab.camera.basis*Vector3(0.26,-0.189,-0.52)
+		lab.target_ring.visible = false
+		var from: Vector3 = lab.target+item.basis*Vector3(0,0.08,-0.11)
+		var d: Vector3 = hit.position-from
+		beam.position = from+d*0.5
+		beam.quaternion = Quaternion(Vector3.UP,d.normalized())
+		beam.scale.y = maxf(0.001,d.length())
+		beam.visible = true
+	if item in forms:
+		var tilt := 0.0 if station_target else 1.05
+		item.rotation.x = tilt
+		if not station_target:
+			lab.target = eye+lab.camera.basis*Vector3(0,-0.1,-0.67)
+	return true
+
+func place() -> bool:
+	if door_blocked:
+		lab.prep.message("Attends l’ouverture de la porte." if opened else "Ouvre d’abord le réfrigérateur.")
+		return true
+	var item: RigidBody3D = lab.held
+	if item in bags and shelf>=0 and door_clear():
+		for s in orders:
+			if s.cold==shelf:
+				lab.prep.message("Étagère occupée.")
+				return true
+		var i: int = item.get_meta("order")
+		var slot := shelf
+		lab.drop()
+		set_body(item,shelves[slot].position+Vector3.UP*0.148,true,true)
+		item.rotation.y = PI
+		orders[i].cold = slot
+		log_event(i,"Rangement au froid")
+		return true
+	return false
+
+func use() -> bool:
+	var item: RigidBody3D = lab.held
+	if not item.has_meta("delivery"): return false
+	var i: int = item.get_meta("order")
+	if item in bags and door_blocked and opened: return true
+	if item in bags and (focus==door or door_blocked):
+		if lab.left: lab.prep.message("Libère une main pour ouvrir la porte.")
+		else: toggle_door()
+	elif item in bags:
+		lab.prep.message("Pose le sachet puis vise-le et appuie sur {interact} pour l’ouvrir.")
+	elif item in boxes and not orders[i].empty:
+		lab.prep.message("Pose le colis puis clique sur le couvercle.")
+	elif item in forms:
+		lab.prep.message(code(i)+"   •   "+CLIENTS[i]+"   •   Pommes")
+	elif focus is RigidBody3D and focus.has_meta("delivery"):
+		var other: int = focus.get_meta("order")
+		if other<0: return true
+		var s: Dictionary = orders[other]
+		if item==gun and (focus in forms or focus in bags):
+			scan(other)
+		elif item==meter and focus in bags:
+			s.measured = s.temp
+			meter_text.text = "%.1f°" % s.temp
+			log_event(other,"Température relevée • %.1f °C" % s.temp)
+			lab.prep.message(code(other)+"   •   %.1f °C" % s.temp)
+		elif item in tags and focus in bags:
+			s.label = i
+			lab.drop()
+			set_body(item,item.position,false)
+			log_event(other,"Étiquette R%02d apposée" % (i+1))
+		else: lab.prep.message("Vise le sachet ou le bon.")
+	return true
+
+func prompt(obj: Object) -> String:
+	var held: RigidBody3D = lab.held
+	if held:
+		if door_blocked:
+			if opened: return "Ouverture du réfrigérateur…"
+			return "{use}   •   Ouvrir le réfrigérateur" if held in bags else "Réfrigérateur fermé"
+		if held in boxes: return "{place}   •   Poser le carton"
+		if held in bags:
+			if focus==door: return "{use}   •   Fermer la porte" if opened else "{use}   •   Ouvrir le réfrigérateur"
+			if shelf>=0: return "{place}   •   Ranger au froid"
+			return "{place}   •   Poser sur le plateau" if placing_on_tray else "{place}   •   Poser le sachet"
+		if held==gun: return "{use}   •   Scanner le bon ou le sachet" if beam.visible else "Vise le code du sachet ou du bon   •   {place} pour poser"
+		if held==meter: return "{use}   •   Mesurer sur le sachet      {place}   •   Poser"
+		if held in tags: return "{use} sur le sachet   •   Coller l’étiquette"
+		if held in forms: return "{use}   •   Lire le bon      {place}   •   Poser"
+		return ""
+	if obj==door: return "Fermer le réfrigérateur" if opened else "Ouvrir le réfrigérateur"
+	if obj==printer: return "Imprimer l’étiquette de "+code(selected) if selected>=0 else "Imprimante d’étiquettes"
+	if not obj is RigidBody3D or not obj.has_meta("delivery"): return ""
+	var i: int = obj.get_meta("order")
+	if obj in boxes:
+		if orders[i].empty: return "Prendre le carton vide"
+		if orders[i].open: return "Carton ouvert"
+		return "Dessus   •   Ouvrir      Face   •   Prendre le colis"
+	if obj in bags:
+		if orders[i].cold>=0: return "Sortir du réfrigérateur"
+		if resting_bag(obj): return "{use}   •   Prendre      {interact}   •   Ouvrir le sachet"
+		return "Languette   •   Contrôler le scellé      Corps   •   Prendre"
+	return "Prendre   •   "+str(obj.get_meta("title"))
+
+func advice() -> Array:
+	if active>=0 or legacy: return []
+	var head := "01   /   RÉCEPTION     •     {journal}   Carnet"
+	var item: RigidBody3D = lab.held
+	if item in boxes and orders[item.get_meta("order")].empty: return [head,"Dépose le carton vide pour libérer le poste."]
+	if item in boxes: return [head,"Pose le carton sur le tapis vert à droite des arrivages."]
+	if item in bags:
+		if active<0 and lab.camera.position.x < -3.9:
+			return [head,"Labo à droite des arrivages • Réfrigérateur en face des colis"]
+		return [head,"Vise le plateau vert près de la balance. {place} pour poser le sachet."]
+	if lab.hover in bags and resting_bag(lab.hover):
+		return [head,"{interact} pour ouvrir le sachet. Clique sur la languette pour contrôler le scellé."]
+	if item in forms: return [head,"Lève les yeux pour lire le bon, puis pose-le."]
+	if item==gun: return [head,"Vise le sachet puis clique pour enregistrer son code."]
+	if selected<0:
+		for i in 3:
+			if orders[i].cold>=0: return [head,code(i)+" est au froid. {turn} pour faire demi-tour."]
+		return [head,"Prends un colis par sa face ou ouvre-le par le dessus."]
+	var s: Dictionary = orders[selected]
+	if s.cold>=0: return [head,"Ferme le réfrigérateur." if opened else "Sachet au froid. Tu peux reprendre un autre colis."]
+	if not s.open: return [head,"Ouvre le carton de "+code(selected)+"."]
+	if not s.read: return [head,"Prends le bon posé sur le sachet."]
+	if not s.checked: return [head,"Clique sur la languette de couleur du sachet pour l’inspecter."]
+	if s.measured<0: return [head,"Prends le thermomètre jaune et vise le sachet."]
+	if not s.registered: return [head,"Scanne le sachet avec le lecteur vert du poste LIMS."]
+	if not s.printed: return [head,"Clique sur l’imprimante à droite de l’écran."]
+	if s.label<0: return [head,"Prends l’étiquette imprimée et colle-la sur le sachet."]
+	return [head,"Transporte le sachet au labo ou range-le au réfrigérateur."]
+
+func remaining(i: int) -> float:
+	var scanned: float = orders[i].arrival_scan
+	return DUE[i]-(clock if scanned<0 else scanned)
+
+func journal() -> PackedStringArray:
+	var lines := PackedStringArray()
+	if legacy: return lines
+	lines.append("Réception   •   %02d:%02d     /     temps simulé" % [int(clock)/60,int(clock)%60])
+	for i in 3:
+		var s: Dictionary = orders[i]
+		var status := "reçu" if s.registered else "à enregistrer"
+		if s.cold>=0: status = "au froid" if not opened else "porte ouverte"
+		if s.done: status = "terminé"
+		elif s.unpacked: status = "en préparation"
+		var delay := "à scanner sous %d min" % ceili(remaining(i))
+		if s.registered: delay = "reçu à temps"
+		if remaining(i)<0: delay = "réception hors délai"
+		lines.append("%s   •   %s   •   %s   •   %s" % [code(i),CLIENTS[i],status,delay])
+		for event in s.events: lines.append("    "+event)
+	lines.append("")
+	return lines
+
+func snapshot() -> Dictionary:
+	var poses := []
+	for obj in objects:
+		poses.append({"pose":obj.transform,"show":obj.visible,"fixed":obj.freeze and obj!=lab.left,"held":obj==lab.held,"left":obj==lab.left})
+	return {"active":active,"selected":selected,"orders":orders.duplicate(true),"clock":clock,"opened":opened,"objects":poses,"legacy":legacy,"reading":meter_text.text}
+
+func restore(data: Dictionary) -> void:
+	if not data:
+		legacy = true
+		active = lab.prep.batch.lot
+		for obj in objects: set_body(obj,obj.position,false)
+		return
+	active = data.active
+	selected = data.selected
+	orders = data.orders
+	clock = data.clock
+	opened = data.opened
+	legacy = data.legacy
+	meter_text.text = data.reading
+	door.rotation.y = 1.48 if opened else 0
+	for i in objects.size():
+		var entry: Dictionary = data.objects[i]
+		set_body(objects[i],entry.pose.origin,entry.show,entry.fixed)
+		objects[i].transform = entry.pose
+		if entry.get("left",false): lab.hold_left(objects[i])
+		if entry.held: lab.pick_up(objects[i],lab.aim_position())
+	for i in 3:
+		if orders[i].open:
+			boxes[i].mass = 0.410
+			flaps[i].rotation.x = -1.94
+			if orders[i].empty: continue
+			var shape: CollisionShape3D = boxes[i].get_child(0)
+			shape.shape.size.y = 0.035
+			shape.position.y = -0.17
+	refresh()
+
+func next_order() -> void:
+	var data := snapshot()
+	var last: int = active if active>=0 else lab.prep.batch.lot
+	data.orders[last].done = true
+	data.active = -1
+	data.selected = -1
+	for obj in data.objects:
+		obj.held = false
+		obj.left = false
+	var next := (last+1)%3
+	for step in 3:
+		if not data.orders[next].done: break
+		next = (next+1)%3
+	var positions: Dictionary = lab.layout.snapshot()
+	lab.restart()
+	lab.layout.restore(positions)
+	if not data.orders[next].done and not data.legacy: restore(data)
+	lab.prep.batch.lot = next
+	lab.prep.refresh()

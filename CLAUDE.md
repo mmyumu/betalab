@@ -2,13 +2,15 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+The repository contains two independent projects. See `game/README.md` for the Godot game. The following instructions cover the web application.
+
 ## Project Overview
 
 Betalab is a web-based simulation prototype for LC-MS/MS chromatography laboratory workflows (pesticide analysis). Users prepare flasks, transfer preparations into vials, place vials in an autosampler rack, run simulated sequences, and visualize results by transitions.
 
 ## Commands
 
-**Backend** (`cd backend` first):
+**Backend** (`cd web/backend` first):
 ```bash
 uv sync                                                         # install/update deps
 uv run uvicorn app.main:app --reload                           # run API locally
@@ -17,7 +19,7 @@ uv run pytest --cov=app --cov-report=term-missing tests        # tests with cove
 uv run pytest tests/test_foo.py::test_bar                      # run single test
 ```
 
-**Frontend** (`cd frontend` first):
+**Frontend** (`cd web/frontend` first):
 ```bash
 pnpm install       # install deps
 pnpm dev           # dev server
@@ -30,8 +32,8 @@ pnpm test:coverage # coverage report
 ## Architecture
 
 Two independent apps:
-- `backend/`: FastAPI simulation API + LC-MS/MS domain logic
-- `frontend/`: Next.js 15 / React 19 lab workbench UI
+- `web/backend/`: FastAPI simulation API + LC-MS/MS domain logic
+- `web/frontend/`: Next.js 15 / React 19 lab workbench UI
 
 ### Backend Layers
 
@@ -54,7 +56,7 @@ HTTP Request → app/api/ (routes) → app/schemas/ (validation)
 - `src/lib/` — API client and mock data
 - API base URL configured via `NEXT_PUBLIC_API_BASE_URL`
 
-**Schema sync rule:** When a field is added, renamed, or removed in a backend Pydantic schema, update both `frontend/src/types/workbench.ts` (TypeScript type, camelCase) and the corresponding `normalize*` function in `frontend/src/lib/api.ts` in the same change. There is no codegen — the mapping is manual and TypeScript will not catch a missing field. See AGENTS.md § Backend-Frontend Type Sync for the full rule.
+**Schema sync rule:** When a field is added, renamed, or removed in a backend Pydantic schema, update both `web/frontend/src/types/workbench.ts` (TypeScript type, camelCase) and the corresponding `normalize*` function in `web/frontend/src/lib/api.ts` in the same change. There is no codegen — the mapping is manual and TypeScript will not catch a missing field. See AGENTS.md § Backend-Frontend Type Sync for the full rule.
 
 ### Key design rules (from AGENTS.md)
 
@@ -85,13 +87,13 @@ HTTP Request → app/api/ (routes) → app/schemas/ (validation)
 
 ## Documentation to Read First
 
-For product context: `docs/CHROMATO_V1_DIRECTION.md`, `docs/CHROMATO_GUI_CONCEPT.md`
-For backend layering: `docs/BACKEND_ARCHITECTURE.md`
+For product context: `web/docs/CHROMATO_V1_DIRECTION.md`, `web/docs/CHROMATO_GUI_CONCEPT.md`
+For backend layering: `web/docs/BACKEND_ARCHITECTURE.md`
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **betalab** (5052 symbols, 19790 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **betalab** (5091 symbols, 19921 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 

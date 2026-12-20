@@ -5,10 +5,10 @@ whole quality chain: grind homogeneity -> sub-sampling representativeness ->
 QuEChERS extraction -> matrix suppression -> measured recovery against the
 calibration standard injected in the same sequence.
 
-Run it from ``backend/`` so the simulation constants and the hidden reference
+Run it from ``web/backend/`` so the simulation constants and the hidden reference
 transition catalog can be imported:
 
-    uv run python ../.claude/skills/inspect-experiment/scripts/inspect_experiment.py
+    uv run python ../../.claude/skills/inspect-experiment/scripts/inspect_experiment.py
 """
 
 from __future__ import annotations
@@ -613,7 +613,7 @@ def main() -> None:
     parser.add_argument(
         "--db",
         default="data/experiments.sqlite3",
-        help="path to the sqlite snapshot (default: data/experiments.sqlite3, relative to backend/)",
+        help="path to the sqlite snapshot (default: data/experiments.sqlite3, relative to web/backend/)",
     )
     parser.add_argument(
         "--experiment",
