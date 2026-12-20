@@ -503,7 +503,7 @@ func instructions() -> Array:
 	if not batch.received and not batch.early and not board_fruit():
 		if lab.balance.load_items or lab.balance.tare:
 			return lab.Lesson.describe(lab.balance,lab.bowl)
-		return ["LOT %02d    /    VERGER    •    {journal}   Carnet" % (batch.lot+1),"Scanne le bon à la réception ou commence la préparation."]
+		return ["LOT %02d    •    {journal}   Carnet" % (batch.lot+1),"Scanne le bon à la réception ou commence la préparation."]
 	if batch.loaded_mass()<562:
 		var head := "02   /   DÉCOUPE ET CHARGEMENT"
 		if portions.size():

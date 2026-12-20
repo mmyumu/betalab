@@ -137,8 +137,8 @@ func _draw() -> void:
 	box(0,0,1240,76,INK)
 	box(36,20,13,35,"54dec0")
 	box(54,32,13,23,"ffbc55")
-	line(84,50,"Betalab",32,PAPER)
-	line(230,49,"LIMS   /   LE VERGER",23,"80e6d6",true)
+	line(84,50,"BetaLab",32,PAPER)
+	line(230,49,"LIMS   /   3D",23,"80e6d6",true)
 	line(770,47,"●   %02d:%02d   SIMULATION" % [int(r.clock)/60,int(r.clock)%60],20,"aae9da",true)
 	if focused:
 		box(1070,10,145,52,"41778a" if Rect2(1070,10,145,52).has_point(hover) else "285568")

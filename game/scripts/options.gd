@@ -52,7 +52,7 @@ func _ready() -> void:
 	active = RenderingServer.get_current_rendering_driver_name()
 	if active.begins_with("opengl"): active = "opengl3"
 	var config := ConfigFile.new()
-	if config.load(CONFIG)==OK:
+	if not OS.has_feature("web") and config.load(CONFIG)==OK:
 		var value = config.get_value("betalab","driver","auto")
 		if value in choices: saved = value
 
@@ -104,6 +104,7 @@ func _ready() -> void:
 	action(pause_page,"Charger la sauvegarde",restore)
 	pause_info = hud.line(pause_page,"",16,"11756c")
 	quit_button = action(pause_page,"Quitter le jeu",show_quit)
+	quit_button.visible = not OS.has_feature("web")
 
 	journal = page(card,740)
 	heading(journal,"Carnet du laboratoire")
@@ -150,6 +151,11 @@ func _ready() -> void:
 		list.item_selected.connect(select_view.bind(i))
 		style(list,false)
 	hud.line(box,"Décor mémorisé dès la sélection",15,"11756c")
+	if OS.has_feature("web"):
+		caption(box,"AFFICHAGE")
+		hud.line(box,"F4   •   Alterner entre qualité normale et allégée",18,"335771")
+		buttons["auto"] = action(box,"Retour",back)
+		return
 	caption(box,"MOTEUR DE RENDU")
 	hud.line(box,"En cours   ·   "+str(NAMES.get(active,active)),19,"335771")
 	for driver in choices:
@@ -310,7 +316,7 @@ func show_quit() -> void:
 
 func open() -> void:
 	from_pause = visible and pause_page.visible
-	choose(saved)
+	if not OS.has_feature("web"): choose(saved)
 	show_page(settings_page,buttons[saved])
 
 func back() -> void:

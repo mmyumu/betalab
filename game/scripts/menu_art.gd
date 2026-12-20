@@ -18,8 +18,7 @@ func _draw() -> void:
 	for x in range(20,int(w),20):
 		for y in range(100,int(h)-65,20):
 			draw_circle(Vector2(x,y),1.2,Color("35616a"))
-	draw_string(face,Vector2(26,53),"Betalab",HORIZONTAL_ALIGNMENT_LEFT,-1,36,GLASS)
-	draw_string(mono,Vector2(28,78),"L E   V E R G E R",HORIZONTAL_ALIGNMENT_LEFT,-1,15,MINT)
+	draw_string(face,Vector2(26,53),"BetaLab 3D",HORIZONTAL_ALIGNMENT_LEFT,-1,36,GLASS)
 	draw_set_transform(Vector2(w/2,h/2))
 	var shape := PackedVector2Array([Vector2(-19,-87),Vector2(-19,-34),Vector2(-72,59),Vector2(-72,68),Vector2(-65,76),Vector2(65,76),Vector2(72,68),Vector2(72,59),Vector2(19,-34),Vector2(19,-87)])
 	draw_colored_polygon(shape,Color("194954"))
