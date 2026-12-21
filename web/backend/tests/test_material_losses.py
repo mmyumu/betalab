@@ -3,6 +3,7 @@ import pytest
 from app.domain.models import ProduceFraction, ProduceLot, ProduceMaterialState, QuechersExtractionResult, WorkbenchLiquid
 from app.services.domain_services.centrifuge import EmptyRequest, StartCentrifugeCycleService
 from app.services.domain_services.lcmsms import _compute_sample_responses
+from app.services.domain_services.vortex import EmptyRequest as VortexRequest
 from app.services.domain_services.vortex import StartVortexCycleService
 from app.services.domain_services.workbench import (
     OpenWorkbenchToolService,
@@ -23,6 +24,7 @@ def lab(tmp_path):
     PlaceToolOnWorkbenchService(runtime).run(eid, PlaceToolOnWorkbenchRequest(slot_id="station_1", tool_id="centrifuge_tube_50ml"))
     exp = runtime._require_experiment(eid)
     tube = exp.workbench.slots[0].tool
+    assert tube is not None
     exp.produce_material_states = [ProduceMaterialState("s", "apple", "slurry")]
     tube.produce_fractions = [ProduceFraction("f", "apple", "s", 10, true_mass_g=9.8, impurity_mass_mg=1)]
     tube.produce_lots = [ProduceLot("apple", "Pommes", "apple", 10, pesticide_residues={"boscalid": 100})]
@@ -56,7 +58,7 @@ def test_pressure_loss_debits_local_fraction_even_without_lot(lab):
 def test_open_vortex_loss_survives_reload_without_exposing_hidden_errors(lab):
     runtime, exp, tube, repo = lab
     mount(exp, tube, "vortex")
-    StartVortexCycleService(runtime)._run(exp, EmptyRequest())
+    StartVortexCycleService(runtime)._run(exp, VortexRequest())
     advance_workspace_cryogenics_state(exp, 3000)
     advance_workspace_cryogenics_state(exp, 3000)
     assert len(exp.material_losses) == 1
@@ -170,7 +172,9 @@ def test_mixed_istd_spikes_keep_their_own_recovery_through_transfer_and_reload(l
     PlaceToolOnWorkbenchService(runtime).run(exp.id, PlaceToolOnWorkbenchRequest(slot_id="station_2", tool_id="sample_vial_lcms"))
     vial = exp.workbench.slots[1].tool
     saved = FreePourService(runtime).run(exp.id, PourRequest(source_id=tube.id, target_id=vial.id, amount=1.1, unit="mL"))
-    assert saved.workbench.slots[1].tool.injection_context.has_late_istd
+    saved_vial = saved.workbench.slots[1].tool
+    assert saved_vial is not None and saved_vial.injection_context is not None
+    assert saved_vial.injection_context.has_late_istd
     restored = repo.load(exp.id)
     for slot in restored.workbench.slots:
         ctx = slot.tool.injection_context

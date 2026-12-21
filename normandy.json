@@ -1,0 +1,19 @@
+{
+  "tests": ["backend-tests.yml", "frontend-tests.yml", "playwright-tests.yml"],
+  "components": [
+    {
+      "name": "Docs, tests and tooling",
+      "deploy": "none",
+      "paths": [
+        "README.md", "AGENTS.md", "CLAUDE.md", "normandy.json", ".gitignore",
+        ".codex", ".codex/**", ".claude/**", "codex-skills/**", ".github/**",
+        "game/*.md", "game/tests/**", "web/*.md", "web/.python-version",
+        "web/.env", "web/.env.example", "web/docs/**", "web/scripts/**",
+        "web/compose.yml", "web/backend/tests/**", "web/frontend/e2e/**"
+      ]
+    },
+    {"name": "Backend", "deploy": "auto", "paths": ["web/backend/**"], "containers": ["betalab-backend"]},
+    {"name": "Frontend", "deploy": "auto", "paths": ["web/frontend/**"], "containers": ["betalab-frontend"]},
+    {"name": "BetaLab 3D", "deploy": "auto", "paths": ["game/**"], "containers": ["betalab3d"]}
+  ]
+}

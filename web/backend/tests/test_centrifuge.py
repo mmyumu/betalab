@@ -153,6 +153,7 @@ def test_centrifuge_runs_unsealed_tube_but_loses_most_of_the_extract() -> None:
     for _ in range(2):
         AdvanceWorkspaceCryogenicsService(service).run(experiment.id, AdvanceWorkspaceCryogenicsRequest(elapsed_ms=5000))
     finished = _centrifuge_widget(service, experiment.id).tool
+    assert finished is not None
     assert finished.liquids[0].volume_ml == pytest.approx(0.5)
     assert service.get_experiment(experiment.id).material_losses[0].liquid_ml == {"acetonitrile": 9.5}
 

@@ -2,3 +2,6 @@
 
 .godot-bin/
 dist/
+
+# Local Normandy recipes
+/betalab@*.json
