@@ -14,7 +14,11 @@ func move_to(x: float, z:=1.68, pitch:=-0.38) -> void:
 	await wait_steps(3)
 
 func take(body: RigidBody3D) -> void:
-	click(body.position)
+	var aim := body.position
+	# Aim above the carton wall when reaching into an open parcel.
+	if body in game.reception.bags and game.reception.orders[body.get_meta("order")].bag_inside:
+		aim.y += 0.12
+	click(aim)
 	verify(game.held==body,"Take "+str(body.name))
 	await wait_steps(25)
 
@@ -173,17 +177,17 @@ func receive_order() -> void:
 	click(bag.position+Vector3(0.17,0.12,-0.17))
 	verify(r.orders[0].checked,"Check seal")
 	await take(r.meter)
-	click(bag.position)
+	click(bag.position+Vector3.UP*0.12)
 	verify(r.orders[0].measured>0,"Measure arrival temperature")
 	await put(r.meter.get_meta("home")-Vector3.UP*0.135)
 	await take(r.gun)
-	click(bag.position)
+	click(bag.position+Vector3.UP*0.12)
 	verify(r.orders[0].registered,"Scan bag into LIMS")
 	await put(r.gun.get_meta("home")-Vector3.UP*0.154)
 	click(r.printer.position)
 	await wait_steps(40)
 	await take(r.tags[0])
-	click(bag.position)
+	click(bag.position+Vector3.UP*0.12)
 	verify(r.orders[0].label==0,"Label matches bag")
 	await take(bag)
 	await move_to(-0.66)

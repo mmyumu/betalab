@@ -15,6 +15,10 @@ var lab
 var w
 var bottles := {}
 var tools: Array[RigidBody3D] = []
+var reserve: RigidBody3D
+var reserve_label: Label3D
+var bubbles := []
+var loose: RigidBody3D
 var pipette: RigidBody3D
 var vial: RigidBody3D
 var stopper: RigidBody3D
@@ -23,6 +27,10 @@ var cone: Node3D
 var column: MeshInstance3D
 var fill: MeshInstance3D
 var layer: MeshInstance3D
+var bath: StaticBody3D
+var cleanup: StaticBody3D
+var cleanup_text: Label3D
+var bath_text: Label3D
 var stand: StaticBody3D
 var vortex: StaticBody3D
 var centrifuge: StaticBody3D
@@ -70,18 +78,36 @@ func build(parent, workshop) -> void:
 	lab = parent
 	w = workshop
 	var bench: StaticBody3D = w.station(Vector3(0,0,3.092))
-	F.solid(bench,Vector3.UP*0.459,Vector3(5.86,0.918,0.92))
+	F.solid(bench,Vector3.UP*0.858,Vector3(5.86,0.12,0.92))
 	F.box(bench,Vector3.UP*0.858,Vector3(5.87,0.12,0.93),"e1dace",0.028)
 	for i in 7:
 		var x := (i-3)*0.837
-		F.box(bench,Vector3(x,0.405,0),Vector3(0.831,0.79,0.87),"41829f",0.022)
-		F.box(bench,Vector3(x,0.432,-0.436),Vector3(0.81,0.73,0.04),"70bdbc",0.018)
-		F.box(bench,Vector3(x,0.697,-0.472),Vector3(0.25,0.04,0.051),INK,0.014)
+		F.box(bench,Vector3(x,0.035,0),Vector3(0.831,0.07,0.87),"41829f",0.022)
+		lab.storage.front(bench.position+Vector3(x,0.432,-0.459),Vector2(0.81,0.73),"70bdbc",PI)
 	F.batch(bench)
 	build_reagents()
+	build_purification()
 	build_instruments()
 	build_sampler()
 	build_detector()
+
+func build_purification() -> void:
+	bath = w.station(Vector3(-3.39,BASE,0.22))
+	F.box(bath,Vector3.UP*0.058,Vector3(0.47,0.116,0.41),BLUE,0.025)
+	F.solid(bath,Vector3.UP*0.058,Vector3(0.47,0.116,0.41))
+	F.box(bath,Vector3.UP*0.117,Vector3(0.425,0.004,0.372),"67ddef")
+	for i in 12:
+		var pos := Vector3(0.158,0.13,0).rotated(Vector3.UP,i*TAU/12)
+		F.box(bath,pos,Vector3(0.06,0.057,0.057),"cdf5ff",0.012).rotation.y = i
+	bath_text = F.text(bath,"GLACE",Vector3(0,0.057,0.207),0.048,WHITE)
+	cleanup = w.station(Vector3(-3.36,BASE,-0.36))
+	F.box(cleanup,Vector3.UP*0.186,Vector3(0.54,0.372,0.44),WHITE,0.032)
+	F.solid(cleanup,Vector3.UP*0.186,Vector3(0.54,0.372,0.44))
+	F.box(cleanup,Vector3(0,0.22,0.22),Vector3(0.49,0.12,0.018),INK,0.008)
+	F.text(cleanup,"d-SPE    /    PSA",Vector3(0,0.125,0.222),0.047,INK)
+	cleanup_text = F.text(cleanup,"PRÊT",Vector3(0,0.217,0.233),0.049,"82ffcc")
+	F.disc(cleanup,Vector3.UP*0.38,0.134,0.026,MINT)
+	F.disc(cleanup,Vector3.UP*0.395,0.074,0.008,INK)
 
 func build_reagents() -> void:
 	stand = w.station(Vector3(1.55,BASE,2.98))
@@ -134,6 +160,10 @@ func build_reagents() -> void:
 				label(bottle,"10 mL",Vector3(0,-0.079,-0.126),0.031,INK)
 	layer = F.disc(w.tube,Vector3.ZERO,0.069,1,"56cfe7")
 	layer.visible = false
+	for i in 10:
+		var bead := F.ball(w.tube,Vector3.ZERO,Vector3.ONE*0.012,"d9faf5")
+		bead.visible = false
+		bubbles.append(bead)
 	fluid = F.disc(self,Vector3.ZERO,0.009,1,"48ccfc")
 	fluid.visible = false
 
@@ -200,7 +230,8 @@ func build_sampler() -> void:
 	F.solid(drain,Vector3.UP*0.076,Vector3(0.364,0.152,0.26))
 	F.box(drain,Vector3.UP*0.156,Vector3(0.31,0.012,0.204),"102939",0.005)
 	label(drain,"REBUT",Vector3(0,0.082,-0.135),0.051)
-	pipette = tool("Micropipette",88,Vector3(-0.767,1.213,3.003),0.064,0.578)
+	pipette = tool("Micropipette",88,Vector3(-0.717,0.991,3.045),0.069,0.578)
+	pipette.rotation.x = PI/2
 	F.box(pipette,Vector3(0.057,0.199,0),Vector3(0.105,0.035,0.071),WHITE,0.012)
 	F.disc(pipette,Vector3.UP*0.27,0.027,0.048,INK)
 	F.disc(pipette,Vector3.UP*0.298,0.052,0.019,MINT)
@@ -224,6 +255,16 @@ func build_sampler() -> void:
 	for cap in [stopper,cap_on]:
 		F.disc(cap,Vector3.ZERO,0.072,0.048,"e06346")
 		F.disc(cap,Vector3.UP*0.024,0.032,0.006,WHITE)
+
+	loose = tool("Cône neuf",1,Vector3.ZERO,0.03,0.13)
+	F.lathe(loose,[Vector2(0.008,-0.065),Vector2(0.03,0.065)],"ffdd73")
+
+	reserve = tool("Pot HDPE",38,Vector3(1.19,1.041,-0.65),0.125,0.24)
+	F.disc(reserve,Vector3.ZERO,0.122,0.234,"f5f2de")
+	F.disc(reserve,Vector3.UP*0.105,0.125,0.03,MINT)
+	F.disc(reserve,Vector3.UP*0.12,0.105,0.003,"77462a")
+	F.box(reserve,Vector3(0,0,0.12),Vector3(0.194,0.113,0.016),INK,0.008)
+	reserve_label = F.text(reserve,"HDPE",Vector3(0,0,0.13),0.036,WHITE)
 
 func hose(parent: Node3D, path: Array, color: String, radius := 0.006) -> void:
 	for i in range(1,path.size()):
@@ -298,10 +339,14 @@ func build_detector() -> void:
 			references.append(ref)
 	run_key = key(Vector3(-2.756,1.044,2.906),"RUN",AMBER,0.193)
 
-func peaks(first: float, second: float, scan: float) -> void:
+func peaks(first: float, second: float, scan: float, result := {}) -> void:
 	signal_values.resize(72)
+	var center: float = result.get("rt",186.0)/7.5
+	var width: float = result.get("width",5.0)/5.0
+	var dirt: float = result.get("matrix",0.0)
 	for i in 72:
 		var h := 0.005
 		if i<=scan*72:
-			h += first*exp(-pow((i-24)/3.2,2))+second*exp(-pow((i-49)/2.8,2))
+			h += dirt*0.014*(1+sin(i*4.1))
+			h += first/width*exp(-pow((i-center)/(3.2*width),2))+second*exp(-pow((i-49)/2.8,2))
 		signal_values[i] = clampf(h,0.005,0.361)

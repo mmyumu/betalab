@@ -7,6 +7,9 @@ const Balance = preload("res://scripts/scale.gd")
 const Feedback = preload("res://scripts/feedback.gd")
 const Hand = preload("res://scripts/hand.gd")
 const Lesson = preload("res://scripts/lesson.gd")
+var storage := preload("res://scripts/storage.gd").new()
+var tutorial := true
+var spray := preload("res://scripts/spray.gd").new()
 var turn_tween: Tween
 var board_offset := Vector3.ZERO
 var lims := preload("res://scripts/lims.gd").new()
@@ -23,6 +26,7 @@ var left_hand := Hand.new()
 var left: RigidBody3D
 var left_pose := Basis.IDENTITY
 var presenting := false
+var hands_reversed := false
 var target_ring: MeshInstance3D
 var target := Vector3.ZERO
 const WALK_SPEED := 2.2
@@ -38,6 +42,8 @@ var fps := false
 var cargo := {}
 var placing := 0.0
 var hover: Object
+var on_lid := false
+var highlight := preload("res://scripts/highlight.gd").new()
 var last_success := false
 var balance := Balance.new()
 var items: Array[RigidBody3D] = []
@@ -47,7 +53,9 @@ var camera := Camera3D.new()
 
 func _ready() -> void:
 	fps = true
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not OS.has_feature("web"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	storage.lab = self
 	var sun := Room.build(self)
 	add_child(balance)
 	for i in 3:
@@ -66,6 +74,8 @@ func _ready() -> void:
 	camera.near = 0.02
 	camera.cull_mask = 1 | body.BODY
 	add_child(body)
+	add_child(spray)
+	spray.setup(self)
 	add_child(reflection)
 	reflection.setup(camera,reception.door)
 	left_hand.side = -1
@@ -104,11 +114,14 @@ func movement_interval(now_us: int, fallback: float) -> float:
 	return frame_seconds
 
 func _process(delta: float) -> void:
-	if lims.active: return
+	if lims.active or storage.file.active:
+		highlight.show_on(null)
+		return
 	var interval := movement_interval(Time.get_ticks_usec(),delta)
 	update_look(interval)
 	var before := camera.position
 	walk(interval)
+	camera.position.y = move_toward(camera.position.y,0.68 if Input.is_key_pressed(KEY_CTRL) else 1.73,delta*3.4)
 	# The hand shares the displayed pose of the body and the current camera.
 	var station := layout.ghost if layout.moving!="" and layout.ghost.visible else null
 	hand.follow(station if station else held,camera,delta,grip.wrist)
@@ -139,8 +152,10 @@ func _process(delta: float) -> void:
 		action = "{use} · Déplacer   •   "+layout.name_for(hover)
 	if not held and hover==prep.w.bin and prep.w.spoon!=left and prep.w.bin.inside(prep.w.spoon.position):
 		action = "{use}   •   Récupérer la spatule"
-	var delivery := reception.prompt(hover)
+	var delivery := reception.prompt(hover,on_lid)
 	if delivery!="": action = delivery
+	var furniture := storage.label(hover)
+	if furniture!="": action = furniture
 	if grip.rotating:
 		action = "Relâche pour garder en main   •   {place} pour poser" if grip.dragged else "Souris pour tourner   •   Relâche pour poser"
 	if held and not presenting and hover in [reception.door,prep.w.drawer,prep.w.lid,balance.button]:
@@ -151,16 +166,40 @@ func _process(delta: float) -> void:
 		else: action = "{interact}  Tarer"
 	if hover in lims.screens and not presenting and layout.moving=="":
 		action = "Libère une main" if held and (left or needs_both(held)) else "{interact}   •   Utiliser le poste LIMS"
+	if not held and hover==prep.analysis.bench.tips: action = "{interact}   •   Prendre un cône"
+	if not held and spray.stains and spray.near_stain(look(mouse)):
+		action = "{use}   •   Nettoyer les projections"
+	highlight.show_on(interaction_target(action!="" or prompt!=""))
 	if left and not presenting:
-		action = ("{present}  Présenter   •   " if can_present() else "")+"{swap}  "+str(left.get_meta("title",left.name))+"   |   "+(action if action!="" else prompt)
+		action = ("{present}  Combiner   •   " if can_present() else "")+"{swap}  "+str(left.get_meta("title",left.name))+"   |   "+(action if action!="" else prompt)
+	if OS.has_feature("web") and fps and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		action = "Clique pour jouer"
 	hud.cursor(mouse,controls.text(action if action!="" else prompt),fps,held!=null or layout.moving!="")
 
+
+func interaction_target(has_prompt: bool) -> Node3D:
+	if not hover or not fps or layout.moving!="" or grip.rotating or presenting or placing>0: return null
+	if not held:
+		if not has_prompt or (left and needs_both(hover)): return null
+		if on_lid: return reception.flaps[reception.boxes.find(hover)]
+		if hover in storage.interiors: return storage.interiors[hover].door
+		return hover
+	if not left and not needs_both(held):
+		if hover in lims.screens or hover in storage.fronts: return hover
+		if hover in [reception.door,prep.w.drawer,prep.w.lid,balance.button,reception.printer]: return hover
+	if hover in reception.bags and (held in [reception.meter,reception.gun] or held in reception.tags): return hover
+	if held==reception.gun and hover in reception.forms: return hover
+	if prep.analysis.dest in ["solvent","salt","is"] and hover!=prep.w.tube: return null
+	if prep.analysis.dest!="" or prep.destination in ["dose","seal","load","collect","return","bin","reserve","cut"]: return hover
+	return null
 
 func _physics_process(delta: float) -> void:
 	var mouse := aim_position()
 	if layout.moving!="": layout.guide()
-	hover = look(mouse).get("collider")
-	if left and not lims.active: position_left()
+	var hit := look(mouse)
+	hover = hit.get("collider")
+	on_lid = hit.get("lid",false)
+	if left and not lims.active and not storage.file.active: position_left()
 	if held and not lims.active:
 		grip.adjust(delta,held,controls)
 		if placing<=0.0:
@@ -186,6 +225,11 @@ func _physics_process(delta: float) -> void:
 	reception.tick(delta)
 	prep.tick(delta)
 	var words := prep.instructions()
+	var alert := prep.remaining>0 or prep.analysis.sample.residual>0 or prep.analysis.sample.trapped>0
+	hud.title.get_parent().visible = tutorial or alert
+	hud.card.modulate.a = 1.0 if tutorial or alert else 0.0
+	hud.detail.text = controls.text(Lesson.detail(self,words[0])) if tutorial and not alert else ""
+	hud.detail.visible = hud.detail.text!=""
 	hud.title.text = controls.text(words[0])
 	hud.hint.text = controls.text(words[1])
 	var success := balance.successful(bowl)
@@ -195,6 +239,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _contact(other: Node, item: RigidBody3D) -> void:
+	if item==prep.analysis.bench.loose and item.visible and item!=held and item!=left:
+		if item.position.y<0.2 or spray.soiled(other):
+			prep.analysis.sample.tip_dirt = maxf(prep.analysis.sample.tip_dirt,0.3)
+			prep.analysis.sample.log_action("Cône en contact avec une surface souillée")
 	if item != held and item.linear_velocity.length() > 0.28:
 		hud.tone(340 if item == bowl else 144,0.16,-21.0 if other==balance.pan else -25.0)
 
@@ -206,10 +254,22 @@ func look(mouse: Vector2) -> Dictionary:
 	var origin := camera.project_ray_origin(mouse)
 	var ray := camera.project_ray_normal(mouse)
 	var query := PhysicsRayQueryParameters3D.create(origin, origin+ray*2.85)
-	if held: query.exclude = [held.get_rid()]
+	query.collide_with_areas = true
+	if held:
+		var excluded: Array[RID] = [held.get_rid()]
+		if held in reception.boxes:
+			var i := reception.boxes.find(held)
+			excluded.append(reception.lid_targets[i].get_rid())
+			if reception.orders[i].get("bag_inside",false): excluded.append(reception.bags[i].get_rid())
+			if reception.orders[i].get("form_inside",false): excluded.append(reception.forms[i].get_rid())
+		query.exclude = excluded
 	query.collision_mask = 1
 	var space := get_world_3d().direct_space_state
 	var hit := space.intersect_ray(query)
+	var lid := reception.lid_targets.find(hit.get("collider"))
+	if lid>=0:
+		hit.collider = reception.boxes[lid]
+		hit.lid = true
 	if not held and hit.get("collider")==prep.w.jar and not prep.batch.closed and prep.w.contents.models:
 		query.collision_mask = prep.w.contents.LAYER
 		var inside := space.intersect_ray(query)
@@ -219,6 +279,7 @@ func look(mouse: Vector2) -> Dictionary:
 func guide(mouse: Vector2) -> void:
 	# The cutting board slides on the counter. Everything carried follows the player.
 	if held!=prep.w.board: grip.follow(held,camera.rotation.y)
+	if storage.guide(look(mouse)): return
 	if not reception.guide(mouse): guide_lab_item(mouse)
 	reception.limit_reach(mouse)
 
@@ -244,7 +305,7 @@ func guide_lab_item(mouse: Vector2) -> void:
 		if bowl_plane!=null and bowl_plane.distance_to(bowl.position)<0.202:
 			p = bowl.position-Vector3.UP*0.034
 	var rear := p.z>=2.63 and p.z<=3.55 and absf(p.x)<2.93
-	var wing := p.x>2.93 and p.x<3.77 and p.z<2.94
+	var wing := p.x>2.93 and p.x<3.77 and p.z<3.55
 	if p.distance_to(origin)>2.7 or ray.y>-0.12 or (p.z>0.63 and not wing and not rear):
 		p = origin+ray*1.02
 		p.y = maxf(1.13,p.y-0.09)
@@ -276,12 +337,69 @@ func guide_lab_item(mouse: Vector2) -> void:
 func needs_both(obj: Object) -> bool:
 	return obj in [bowl,prep.w.board] or obj in reception.boxes
 
-func can_present() -> bool:
-	if not held or not left: return false
+func release_item(item: RigidBody3D) -> void:
+	if item==left:
+		reflection.set_carried(left,false)
+		left = null
+	else:
+		drop()
+
+func seal(cap: RigidBody3D) -> void:
+	release_item(cap)
+	prep.hide_item(cap,true)
+	if cap==prep.w.cap: prep.capped = true
+	else: prep.analysis.sample.vial_closed = true
+	prep.refresh()
+
+func can_use_on(tool: RigidBody3D, subject: RigidBody3D) -> bool:
 	var bench = prep.analysis.bench
-	if left==prep.w.tube:
-		return held.has_meta("kind") or held in [bench.pipette,prep.w.spoon,prep.w.cap]
-	return left==bench.vial and held in [bench.pipette,bench.stopper]
+	if subject in reception.bags: return tool in [reception.gun,reception.meter] or tool in reception.tags
+	if subject in reception.forms: return tool==reception.gun
+	if subject==bench.pipette: return tool==bench.loose
+	if subject==bench.reserve: return tool==prep.w.spoon
+	if subject==prep.w.tube:
+		return tool.has_meta("kind") or tool in [bench.pipette,prep.w.spoon,prep.w.cap]
+	return subject==bench.vial and tool in [bench.pipette,bench.stopper]
+
+func combination_tool() -> RigidBody3D:
+	if not held or not left: return null
+	if can_use_on(held,left): return held
+	if can_use_on(left,held): return left
+	return null
+
+func can_present() -> bool:
+	return combination_tool()!=null
+
+func combine() -> void:
+	var a = prep.analysis
+	if presenting or layout.moving!="" or placing>0 or grip.rotating or grip.pressing or prep.task!="" or a.action!="": return
+	var tool := combination_tool()
+	if not tool: return
+	if tool in [prep.w.cap,a.bench.stopper]:
+		seal(tool)
+		return
+	if tool==a.bench.loose:
+		a.attach_tip()
+		return
+	if tool.has_meta("delivery"):
+		reception.use_on(tool,left if tool==held else held)
+		return
+	# The animated gestures drive the right hand and keep the vessel upright.
+	if tool==left:
+		swap_hands()
+		hands_reversed = true
+	presenting = true
+	position_left()
+	guide(aim_position())
+	if tool in [a.bench.bottles.salt,a.bench.bottles.is]:
+		prep.use()
+		if a.action!="pour": finish_combination()
+
+func finish_combination() -> void:
+	presenting = false
+	if hands_reversed:
+		hands_reversed = false
+		swap_hands()
 
 # A passive grip follows the camera but keeps the vessel upright in world space.
 func position_left() -> void:
@@ -303,7 +421,7 @@ func hold_left(item: RigidBody3D) -> void:
 	left.reset_physics_interpolation()
 
 func swap_hands() -> void:
-	if layout.moving!="" or placing>0 or grip.rotating or grip.pressing or prep.task!="" or prep.analysis.action=="pour": return
+	if presenting or layout.moving!="" or placing>0 or grip.rotating or grip.pressing or prep.task!="" or prep.analysis.action=="pour": return
 	if needs_both(held):
 		prep.message("Pose cet objet avant de changer de main.")
 		return
@@ -324,6 +442,13 @@ func use_environment() -> void:
 	var mouse := aim_position()
 	var hit := look(mouse)
 	var obj: Object = hit.get("collider")
+	if storage.interact(obj): return
+	if not held and obj==prep.analysis.bench.tips:
+		prep.analysis.take_tip()
+		return
+	if not held and obj in reception.boxes and reception.orders[reception.boxes.find(obj)].open:
+		reception.open_box(reception.boxes.find(obj),false)
+		return
 	if not held and obj not in reception.bags:
 		interact(mouse)
 		return
@@ -351,6 +476,10 @@ func interact(mouse: Vector2) -> void:
 	else:
 		var hit := look(mouse)
 		var obj: Object = hit.get("collider")
+		if spray.near_stain(hit):
+			spray.clean(hit)
+			return
+		if storage.interact(obj): return
 		if obj in lims.screens:
 			lims.open(obj)
 			return
@@ -364,6 +493,9 @@ func interact(mouse: Vector2) -> void:
 		if prep.deposits.clean(look(mouse)): return
 		if obj==prep.w.bin and prep.w.spoon!=left and prep.w.bin.inside(prep.w.spoon.position):
 			pick_up(prep.w.spoon,mouse)
+			return
+		if obj==prep.analysis.bench.tips and (left or hit.position.y>obj.position.y+0.17):
+			prep.analysis.take_tip()
 			return
 		if layout.begin(obj) or prep.click(obj,mouse): return
 		if obj is RigidBody3D and obj in items and prep.can_take(obj):
@@ -414,7 +546,9 @@ func move_contents(releasing := false) -> void:
 	if releasing: cargo.clear()
 
 func pick_up(obj: RigidBody3D, mouse: Vector2, swapping := false) -> void:
+	reception.remove_from_box(obj)
 	held = obj
+	if obj==prep.w.cap: obj.lock_rotation = true
 	reflection.set_carried(obj,true)
 	if held==bowl: secure_contents()
 	if held==prep.w.board:
@@ -443,6 +577,7 @@ func place(mouse: Vector2) -> void:
 	if prep.task=="load": return
 	prep.cancel()
 	guide(mouse)
+	if storage.place(look(mouse).get("collider")): return
 	if reception.place(): return
 	# Held tools ignore collisions. Release above the rim, never in the base.
 	if prep.destination=="bin" or prep.w.bin.inside(grip.anchor):
@@ -458,6 +593,9 @@ func place(mouse: Vector2) -> void:
 		return
 	if prep.destination in ["collect","dose","spill","recover","return"] or prep.analysis.dest in ["tip","aspirate","dispense","drain","solvent","salt","is"]:
 		target = grip.anchor
+	if held==prep.analysis.bench.pipette:
+		held.rotation.x = PI/2
+		target = grip.anchor-Vector3.UP*(grip.bottom-0.072)
 	if held==prep.w.board:
 		drop()
 		return
@@ -465,15 +603,19 @@ func place(mouse: Vector2) -> void:
 	if held.has_meta("points") and prep.destination=="board":
 		held.collision_mask = 1
 		held.collision_layer = 1
-	if target_ring.visible and not grip.manual and prep.destination!="dock":
+	if held!=prep.analysis.bench.pipette and target_ring.visible and not grip.manual and prep.destination!="dock":
 		target = grip.anchor
 	placing = 0.78
 
 func drop(speed := Vector3.DOWN*0.02) -> void:
+	hands_reversed = false
 	presenting = false
 	placing = 0.0
 	reception.clear_aim()
 	if not held:return
+	if held==prep.analysis.bench.pipette and not is_zero_approx(held.basis.y.y):
+		held.rotation.x = PI/2
+	storage.aimed = {}
 	prep.w.line.visible = false
 	prep.deposits.ring.visible = false
 	prep.analysis.dest = ""
@@ -489,6 +631,10 @@ func drop(speed := Vector3.DOWN*0.02) -> void:
 	target_ring.visible = false
 
 func restart() -> void:
+	spray.reset()
+	storage.settle()
+	prep.drawer_open = false
+	storage.restore({})
 	layout.restore({})
 	if turn_tween: turn_tween.kill()
 	look_motion = Vector2.ZERO
@@ -506,7 +652,7 @@ func restart() -> void:
 		if obj.freeze: continue
 		obj.sleeping = false
 		obj.position = obj.get_meta("home")
-		obj.rotation = Vector3.ZERO
+		obj.rotation = Vector3(PI/2,0,0) if obj==prep.analysis.bench.pipette else Vector3.ZERO
 		obj.reset_physics_interpolation()
 		obj.linear_velocity = Vector3.ZERO
 		obj.angular_velocity = Vector3.ZERO
@@ -519,10 +665,16 @@ func walk(delta: float) -> void:
 	var x := int(controls.pressed("right"))-int(controls.pressed("left"))
 	var z := int(controls.pressed("back"))-int(controls.pressed("forward"))
 	var v := Vector3(x,0,z).normalized().rotated(Vector3.UP,camera.rotation.y)
-	var speed := SPRINT_SPEED if controls.pressed("sprint") else WALK_SPEED
+	var crouching := Input.is_key_pressed(KEY_CTRL)
+	var speed := 1.25 if crouching else (SPRINT_SPEED if controls.pressed("sprint") else WALK_SPEED)
+	var old_x := camera.position.x
 	camera.position += v*delta*speed
-	camera.position.x = clampf(camera.position.x,-8.87,2.78)
-	camera.position.z = clampf(camera.position.z,0.89,2.38)
+	camera.position.x = clampf(camera.position.x,-8.91,2.80)
+	# The rear of reception is clear between the fridge and the passage.
+	if camera.position.z>2.45 and old_x> -6.86 and old_x< -4.25:
+		camera.position.x = clampf(camera.position.x,-6.85,-4.26)
+	var open_rear := camera.position.x> -6.86 and camera.position.x< -4.25
+	camera.position.z = clampf(camera.position.z,0.83,3.36 if open_rear else 2.45)
 
 func update_look(delta: float) -> void:
 	# Spread each frame's mouse travel over at most two renders. Keep the
@@ -539,8 +691,9 @@ func update_look(delta: float) -> void:
 	camera.rotation = turn
 
 func capture(value: bool) -> void:
-	presenting = false
+	highlight.show_on(null)
 	prep.cancel()
+	finish_combination()
 	grip.lowering = false
 	grip.rotating = false
 	look_motion = Vector2.ZERO
@@ -550,15 +703,20 @@ func capture(value: bool) -> void:
 
 func _input(event: InputEvent) -> void:
 	if not fps: return
+	if OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		if event is InputEventMouseButton and event.pressed:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
 	if event is InputEventKey and event.echo: return
 	var code := controls.code_for(event)
 	var keys := controls.keys
 	if code==keys.present:
+		var a = prep.analysis
 		if event.pressed:
-			presenting = can_present() and placing<=0 and not grip.rotating and prep.task=="" and prep.analysis.action==""
-		elif presenting:
+			combine()
+		elif presenting and (a.action!="pour" or a.pour_kind=="solvent"):
 			prep.cancel()
-			presenting = false
+			finish_combination()
 		return
 	if code==keys.pour:
 		if held and not presenting and held.has_meta("kind") and event.pressed:
@@ -569,9 +727,6 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and grip.rotating:
 		grip.turn(held,event.screen_relative,camera.rotation.y)
 		return
-	if event is InputEventMouseMotion and held and event.ctrl_pressed and not grip.pressing:
-		grip.raise_by(-event.screen_relative.y*0.002)
-		return
 	if event is InputEventMouseMotion:
 		# A captured window can emit a synthetic warp to its centre on startup.
 		if Engine.get_frames_drawn()<4 and event.screen_relative.length()>300: return
@@ -579,7 +734,9 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		if held and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			var step := 1.0 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1.0
-			if held==prep.analysis.bench.pipette and event.shift_pressed:
+			if presenting and held==prep.analysis.bench.bottles.solvent:
+				prep.analysis.flow = clampi(prep.analysis.flow+int(step),1,8)
+			elif held==prep.analysis.bench.pipette and event.shift_pressed:
 				prep.analysis.amount = clampf(prep.analysis.amount+step*0.1,0.1,1.0)
 				prep.analysis.refresh()
 			elif held==prep.w.knife and event.shift_pressed: grip.angle += step*PI/18

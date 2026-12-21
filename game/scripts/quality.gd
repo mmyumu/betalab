@@ -26,7 +26,7 @@ func setup(sun: DirectionalLight3D, hud: CanvasLayer) -> void:
 	var adapter := RenderingServer.get_video_adapter_name().to_lower()
 	var software := "llvmpipe" in adapter or "swiftshader" in adapter or "softpipe" in adapter
 	var args := OS.get_cmdline_user_args()
-	apply("--low" in args or (software and "--normal" not in args))
+	apply("--low" in args or ((software or OS.has_feature("web")) and "--normal" not in args))
 	prefs.load(PREFS)
 	smooth_mouse = prefs.get_value("input","smooth_mouse",true)
 	# Keep the old OpenGL choice available when switching backends.

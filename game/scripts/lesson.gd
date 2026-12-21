@@ -22,3 +22,38 @@ static func describe(scale_node, bowl: RigidBody3D) -> Array:
 		return ["03   /   MASSE NETTE", "Place une pomme dans la coupelle."]
 	return ["PESÉE RÉUSSIE   /   %d FRUIT%s" % [load_items.size()-1, "S" if load_items.size()>2 else ""],
 		"%d g brut − %d g de tare = %d g net" % [scale_node.gross,scale_node.tare,scale_node.gross-scale_node.tare]]
+
+static func detail(lab, stage: String) -> String:
+	var p = lab.prep
+	var r = lab.reception
+	if stage.begins_with("01"):
+		if lab.held in r.forms:
+			return "Ctrl pour te baisser, {interact} pour ouvrir ARCHIVES puis {place} sur le classeur."
+		if lab.held==r.meter: return "{use} sur le sachet pour mesurer. Repose le thermomètre avec {place}."
+		if lab.held==r.gun: return "Après le bip, repose le lecteur. Imprime au poste à droite du tapis vert."
+		if lab.held in r.bags: return "Garde le sachet entier jusqu’au plateau. {interact} sur le sachet posé pour l’ouvrir."
+		if r.selected<0: return "Pour peser le colis, prends-le par la face avant et pose-le sur le tapis vert à droite."
+		return "Contrôle le scellé et la température avant le scan. Vérifie que le numéro R correspond au lot."
+	if stage.begins_with("02"):
+		if lab.held==p.w.knife: return "Centre le trait sur le fruit. Maj + molette oriente la lame. Recoupe les gros morceaux."
+		return "{use} pour prendre, {place} pour déposer. Charge les trois fruits pour représenter le lot."
+	if stage.begins_with("03"):
+		return "Option CRYO avant MIX pour broyer à froid. Attends 100 % pour homogénéiser la prise."
+	if stage.begins_with("04"):
+		return "Le bouton jaune TARE remet la lecture à zéro. Laisse seulement le tube vide et ouvert sur le plateau."
+	if stage.begins_with("05"):
+		return "Une spatule contient 6 g. Procède en deux fois. Une spatule vide reprend 1 g dans V01."
+	if stage.begins_with("06"):
+		if not p.batch.submitted: return "Dans Préparation, valide la fiche avec Entrée. Échap pour revenir au labo."
+		if p.w.tube in [lab.held,lab.left]:
+			return "{present} avec les sels ou l’ISTD pour une dose. ACN • maintiens {present} et {use}, molette pour le débit."
+		return "{turn} vers les réactifs. Prends V01 et le réactif, un dans chaque main. {present} pour les combiner."
+	if stage.begins_with("07"):
+		return "MIX jusqu’à 100 %, puis {place} dans le rotor ouvert. Attends la séparation complète des phases."
+	if stage.begins_with("08"):
+		return "Maj + molette règle 1 mL. {use} dans la couche haute, puis dans le flacon LC. Évite le dépôt."
+	if stage.begins_with("09"):
+		return "BL contrôle le fond. Les étalons 50 et 150 relient le rapport des aires à la teneur."
+	if stage.begins_with("RAPPORT"):
+		return "Vérifie les écarts et l’ISTD. Demande une reprise si le signal ou la traçabilité est compromis."
+	return ""

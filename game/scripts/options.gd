@@ -14,10 +14,16 @@ var resume_capture := false
 const Notebook = preload("res://scripts/notebook.gd")
 var journal: VBoxContainer
 var entries: Label
+const ResultExport = preload("res://scripts/result_export.gd")
+var exports: HBoxContainer
+var destination: FileDialog
 var journal_back: Button
 var accept: Button
 var reject: Button
 var advance: Button
+var practice_button: Button
+var cap_button: Button
+var mode_button: Button
 var pause_info: Label
 var from_pause := false
 var pause_page: VBoxContainer
@@ -46,7 +52,7 @@ func _ready() -> void:
 	active = RenderingServer.get_current_rendering_driver_name()
 	if active.begins_with("opengl"): active = "opengl3"
 	var config := ConfigFile.new()
-	if config.load(CONFIG)==OK:
+	if not OS.has_feature("web") and config.load(CONFIG)==OK:
 		var value = config.get_value("betalab","driver","auto")
 		if value in choices: saved = value
 
@@ -57,8 +63,12 @@ func _ready() -> void:
 	var center := CenterContainer.new()
 	shade.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	face.load_dynamic_font("res://fonts/Ubuntu-M.ttf")
-	mono.load_dynamic_font("res://fonts/UbuntuMono-B.ttf")
+	if OS.has_feature("template"):
+		face = load("res://fonts/Ubuntu-M.ttf")
+		mono = load("res://fonts/UbuntuMono-B.ttf")
+	else:
+		face.load_dynamic_font("res://fonts/Ubuntu-M.ttf")
+		mono.load_dynamic_font("res://fonts/UbuntuMono-B.ttf")
 	var shell := HBoxContainer.new()
 	shell.theme = Theme.new()
 	shell.theme.default_font = face
@@ -77,19 +87,24 @@ func _ready() -> void:
 	surface.shadow_size = 0
 	card.add_child(bindings)
 	bindings.setup(self,lab.controls)
+	lab.prep.analysis.lc.setup(self,card)
 	pause_page = page(card,430)
 	caption(pause_page,"SESSION    /    LABORATOIRE")
 	heading(pause_page,"Pause")
 	resume_button = action(pause_page,"Reprendre",close)
 	style(resume_button,true)
+	mode_button = action(pause_page,"Mode tutoriel",toggle_mode)
+	practice_button = action(pause_page,"Exercice libre   •   Tube froid",start_practice)
 	action(pause_page,"Commandes",open_bindings)
 	settings_button = action(pause_page,"Options",open)
 	journal_button = action(pause_page,lab.controls.text("Carnet    {journal}"),open_journal)
 	action(pause_page,"Récupérer la spatule",recover_spoon)
+	cap_button = action(pause_page,"Récupérer le bouchon éjecté",recover_cap)
 	action(pause_page,"Sauvegarder la partie",checkpoint)
 	action(pause_page,"Charger la sauvegarde",restore)
 	pause_info = hud.line(pause_page,"",16,"11756c")
 	quit_button = action(pause_page,"Quitter le jeu",show_quit)
+	quit_button.visible = not OS.has_feature("web")
 
 	journal = page(card,740)
 	heading(journal,"Carnet du laboratoire")
@@ -102,6 +117,11 @@ func _ready() -> void:
 	journal.add_child(actions)
 	actions.add_theme_constant_override("separation",10)
 	journal_back = action(actions,"Retour",back)
+	action(actions,"Méthode",lab.prep.analysis.lc.open)
+	exports = HBoxContainer.new()
+	journal.add_child(exports)
+	action(exports,"CSV et JSON",lab.prep.analysis.lc.export_trace)
+	style(action(exports,"Télécharger le ZIP",download_results),true)
 	accept = action(actions,"Transmettre",decide.bind(true))
 	reject = action(actions,"Demander une reprise",decide.bind(false))
 	advance = action(actions,"Commande suivante",next_lot)
@@ -131,6 +151,11 @@ func _ready() -> void:
 		list.item_selected.connect(select_view.bind(i))
 		style(list,false)
 	hud.line(box,"Décor mémorisé dès la sélection",15,"11756c")
+	if OS.has_feature("web"):
+		caption(box,"AFFICHAGE")
+		hud.line(box,"F4   •   Alterner entre qualité normale et allégée",18,"335771")
+		buttons["auto"] = action(box,"Retour",back)
+		return
 	caption(box,"MOTEUR DE RENDU")
 	hud.line(box,"En cours   ·   "+str(NAMES.get(active,active)),19,"335771")
 	for driver in choices:
@@ -198,6 +223,10 @@ func style(button: Button, highlighted: bool) -> void:
 		button.add_theme_color_override("font_"+("" if state=="normal" else state+"_")+"color",Color("ffffff" if highlighted else "193950"))
 
 func _input(event: InputEvent) -> void:
+	if lab.storage.file.active:
+		lab.storage.file.handle(event)
+		get_viewport().set_input_as_handled()
+		return
 	if lab.lims.active:
 		get_viewport().set_input_as_handled()
 		lab.lims.handle(event)
@@ -226,11 +255,59 @@ func show_page(current: VBoxContainer, focus: Button) -> void:
 		lab.capture(false)
 		get_tree().paused = true
 		visible = true
-	for item in [pause_page,settings_page,quit_page,journal,bindings]:
+	for item in [pause_page,settings_page,quit_page,journal,bindings,lab.prep.analysis.lc.page]:
 		item.visible = item == current
 	focus.grab_focus()
 
+func toggle_mode() -> void:
+	lab.tutorial = not lab.tutorial
+	lab.hud.card.visible = true
+	show_pause()
+	mode_button.grab_focus()
+
+func practice_available() -> bool:
+	if lab.tutorial or lab.held or lab.left or lab.layout.moving!="" or not lab.prep.stored: return false
+	if lab.prep.analysis.sample.running or lab.prep.analysis.changed or lab.reception.active>=0: return false
+	for order in lab.reception.orders:
+		if order.open or order.done: return false
+	return true
+
+func start_practice() -> void:
+	if not practice_available(): return
+	close()
+	var p = lab.prep
+	var a = p.analysis
+	var b = p.batch
+	lab.reception.legacy = true
+	lab.reception.active = 0
+	lab.reception.set_body(lab.reception.boxes[0],Vector3.ZERO,false)
+	b.received = true
+	b.loaded.assign(b.FRUIT_G)
+	b.tube = 10
+	b.tube_ng = b.expected()*10
+	b.recorded = true
+	b.weighed = 10
+	b.submitted = true
+	b.progress = 1.0
+	p.stored = false
+	p.capped = false
+	p.hide_item(p.w.tube,false)
+	p.hide_item(p.w.cap,false)
+	p.w.tube.rotation = Vector3.ZERO
+	p.w.tube.position = a.bench.stand.position+Vector3.UP*0.171
+	p.w.cap.position = a.bench.stand.position+Vector3(-0.25,0.043,-0.23)
+	a.sample.cold = true
+	a.sample.temperature = 2.0
+	a.sample.residual = 108.0
+	a.sample.log_action("Exercice libre • prise froide de 10 g")
+	lab.camera.position = Vector3(1.64,1.73,1.64)
+	lab.camera.look_at(p.w.tube.position)
+	p.refresh()
+
 func show_pause() -> void:
+	practice_button.visible = practice_available()
+	cap_button.visible = lab.prep.analysis.sample.popped and lab.prep.w.cap.visible and lab.prep.w.cap not in [lab.held,lab.left]
+	mode_button.text = "Mode tutoriel   ›   Passer en libre" if lab.tutorial else "Mode libre   ›   Activer le tutoriel"
 	pause_info.text = ""
 	show_page(pause_page,resume_button)
 
@@ -239,11 +316,13 @@ func show_quit() -> void:
 
 func open() -> void:
 	from_pause = visible and pause_page.visible
-	choose(saved)
+	if not OS.has_feature("web"): choose(saved)
 	show_page(settings_page,buttons[saved])
 
 func back() -> void:
-	if bindings.visible and bindings_from_settings:
+	if lab.prep.analysis.lc.page.visible:
+		open_journal()
+	elif bindings.visible and bindings_from_settings:
 		show_page(settings_page,buttons[selected])
 	elif bindings.visible or quit_page.visible or ((settings_page.visible or journal.visible) and from_pause):
 		show_pause()
@@ -316,6 +395,17 @@ func apply_selection() -> void:
 	OS.set_restart_on_exit(true,restart_args())
 	get_tree().quit()
 
+func recover_cap() -> void:
+	if lab.held or lab.layout.moving!="":
+		pause_info.text = "Libère la main droite."
+		return
+	close()
+	var cap: RigidBody3D = lab.prep.w.cap
+	cap.position = lab.camera.to_global(Vector3(0.18,-0.16,-0.85))
+	cap.rotation = Vector3.ZERO
+	cap.reset_physics_interpolation()
+	lab.pick_up(cap,lab.aim_position())
+
 func recover_spoon() -> void:
 	var spoon = lab.prep.w.spoon
 	if lab.held==spoon or lab.left==spoon:
@@ -324,6 +414,8 @@ func recover_spoon() -> void:
 		pause_info.text = "Libère la main droite avant de récupérer la spatule."
 	else:
 		close()
+		lab.storage.settle()
+		lab.prep.hide_item(spoon,false)
 		spoon.position = lab.camera.to_global(Vector3(0.18,-0.16,-0.85))
 		spoon.reset_physics_interpolation()
 		lab.pick_up(spoon,lab.aim_position())
@@ -343,6 +435,7 @@ func open_journal() -> void:
 func update_journal() -> void:
 	var a = lab.prep.analysis
 	entries.text = lab.controls.text(a.journal_text())
+	exports.visible = a.sample.result.has("method")
 	accept.visible = not a.sample.result.is_empty() and a.decision==""
 	reject.visible = accept.visible
 	advance.visible = a.decision!=""
@@ -355,3 +448,39 @@ func decide(positive: bool) -> void:
 func next_lot() -> void:
 	lab.reception.next_order()
 	close()
+
+func download_results() -> void:
+	var filename := "Betalab-V01-%d.zip" % int(Time.get_unix_time_from_system()*1000)
+	if OS.has_feature("web"):
+		save_results(filename)
+		return
+	if not destination:
+		destination = FileDialog.new()
+		destination.title = "Enregistrer les résultats"
+		destination.access = FileDialog.ACCESS_FILESYSTEM
+		destination.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+		destination.ok_button_text = "Enregistrer"
+		destination.cancel_button_text = "Annuler"
+		destination.add_filter("*.zip","Archive ZIP")
+		destination.file_selected.connect(save_results)
+		add_child(destination)
+		var folder := OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)
+		if DirAccess.dir_exists_absolute(folder): destination.current_dir = folder
+	destination.current_file = filename
+	destination.popup_centered_ratio(0.7)
+
+func save_results(path: String) -> void:
+	var a = lab.prep.analysis
+	var data := ResultExport.bundle(a.sample.result,a.lc.trace)
+	var message := "Échec de l’export ZIP."
+	if not data.is_empty():
+		if OS.has_feature("web"):
+			JavaScriptBridge.download_buffer(data,path,"application/zip")
+			message = "Téléchargement lancé • "+path
+		else:
+			var file := FileAccess.open(path,FileAccess.WRITE)
+			if file:
+				if file.store_buffer(data): message = "ZIP enregistré • "+path
+				file.close()
+	update_journal()
+	entries.text = message+"\n"+entries.text

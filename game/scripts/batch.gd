@@ -19,6 +19,8 @@ var spilled := 0
 var spilled_ng := 0.0
 var recovered := false
 var loaded: Array[int] = [0,0,0]
+var reserve := 0
+var reserve_ng := 0.0
 var jar := 0
 var spoon := 0
 var tube := 0
@@ -142,5 +144,17 @@ func discard() -> void:
 	spoon = 0
 	spoon_ng = 0
 
+func transfer_reserve() -> void:
+	if spoon>0:
+		reserve += spoon
+		reserve_ng += spoon_ng
+		spoon = 0
+		spoon_ng = 0
+	elif reserve>0:
+		spoon = mini(SCOOP,reserve)
+		spoon_ng = reserve_ng*spoon/reserve
+		reserve -= spoon
+		reserve_ng -= spoon_ng
+
 func total() -> int:
-	return jar+spoon+tube+discarded+spilled
+	return reserve+jar+spoon+tube+discarded+spilled

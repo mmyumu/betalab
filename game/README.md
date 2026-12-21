@@ -8,6 +8,12 @@ Sous Windows, extraire intégralement l’archive et double-cliquer sur `Jouer.b
 
 Dans un nouveau clone du dépôt, les binaires locaux ne sont pas versionnés. Avec Godot 4.8 installé, ouvrir `game/project.godot` et appuyer sur F5, ou lancer `godot --path game` depuis la racine.
 
+## Tutoriel et jeu libre
+
+Le tutoriel démarre automatiquement. **Échap → Mode tutoriel** passe en mode libre sans remettre la partie à zéro. Le bouton inverse rétablit les conseils. Les alertes restent actives en mode libre. Avant d’ouvrir un colis, les mains libres, **Échap → Exercice libre • Tube froid** permet en mode libre de démarrer avec V01 ouvert en cours de dégazage. R réinitialise la session.
+
+Voir le [rapport de comparaison avec le simulateur web](RAPPORT.md) pour les ajouts, les limites et les essais.
+
 ## Jouer librement
 
 L’objectif de la première commande est de rendre une teneur en marqueur fictif pour un lot de trois pommes. Le laboratoire reste accessible dans l’ordre que tu choisis. Tu peux couper un fruit avant sa réception, ne broyer qu’une partie du lot, commencer par le tube, lancer une séquence vide ou recommencer une mesure. Les écarts apparaissent dans le carnet.
@@ -21,8 +27,9 @@ L’objectif de la première commande est de rendre une teneur en marqueur ficti
 | Clic gauche | Prendre ou utiliser un objet avec la main droite |
 | E | Interagir avec la cible (porte, tiroir, bouton…) avec une main libre |
 | X | Échanger les objets des deux mains, même si une main est vide |
-| C maintenu | Présenter le tube ou le flacon de gauche à l’outil de droite |
-| Molette, Ctrl + mouvement vertical, Page haut / bas | Régler la hauteur de la main au-dessus du support |
+| C | Combiner les deux mains. Maintenir pour viser avec un outil ou doser le solvant |
+| Ctrl maintenu | S’accroupir et marcher à petits pas. Relâcher pour se relever. |
+| Molette, Page haut / bas | Régler la hauteur de la main au-dessus du support |
 | Espace maintenu | Descendre doucement. Relâcher près du support puis faire un clic droit pour poser. |
 | G | Lâcher immédiatement avec la vitesse de la main |
 | Maj + molette | Tourner la lame ou régler la micropipette entre 0,1 et 1 mL |
@@ -40,7 +47,11 @@ Les directions par défaut acceptent aussi WASD et les flèches. Quand tu modifi
 
 ### Travailler à deux mains
 
-Prends le tube ouvert, appuie sur X puis prends le solvant. Maintiens C pour présenter le tube sous le flacon, puis maintiens le clic gauche pour verser. Relâche le clic pour arrêter le débit, puis C pour ramener le tube sur le côté. La molette règle toujours la hauteur. Tu peux aussi présenter le tube à la spatule, à la micropipette ou à son bouchon, et le flacon LC à la micropipette ou à sa capsule.
+**C fonctionne dans les deux sens** pour toutes les paires compatibles. Prends un objet, appuie sur X puis prends le second. Par exemple, prends le tube ouvert et le solvant dans l’ordre de ton choix. Maintiens C pour présenter le tube sous le flacon, puis maintiens le clic gauche pour verser. Relâche le clic pour arrêter le débit, puis C pour retrouver la position initiale des deux objets. En présentation de l’ACN, la molette règle le débit de 1 à 8 mL/s. Tu peux aussi présenter le tube à la spatule, à la micropipette ou à son bouchon, et le flacon LC à la micropipette ou à sa capsule.
+
+Une pression sur C suffit pour verser une dose de sels ou d’ISTD dans V01 ouvert. C fonctionne aussi avec le bouchon correspondant. À la réception, combine le sachet avec le thermomètre, le lecteur ou l’étiquette. C mesure, scanne ou colle. Le lecteur accepte aussi un bon.
+
+La micropipette se pose couchée. Prends-la, appuie sur X, vise le rack jaune, puis appuie sur E et enfin C. La pipette équipée revient à droite. Pour changer le cône, clique sur le bac REBUT avec la pipette.
 
 Le clic droit et G concernent la main droite. Pour poser l’objet de gauche, échange les objets avec X. Les appareils, la planche, la coupelle et les cartons demandent les deux mains libres.
 
@@ -55,6 +66,16 @@ Tu démarres devant trois cartons sur un chariot. Le laboratoire est à droite, 
 5. Pour différer la préparation, prends le sachet, ouvre la porte du réfrigérateur avec E et vise une étagère. Clic droit pour ranger, puis referme la porte. Pour commencer, apporte le sachet au laboratoire. Pose-le avec le clic droit sur le plateau vert près de la balance ou sur une paillasse dégagée. Vise le sachet posé et appuie sur E pour l’ouvrir. Le clic gauche sur le corps du sachet permet de le reprendre.
 
 Le carnet J indique le délai avant le premier scan. Une seconde de jeu vaut une demi-minute simulée. La température tend vers 4 °C au froid porte fermée et vers 21 °C ailleurs. Une mesure au-dessus de 12 °C ou une heure simulée d’attente au-dessus de ce seuil avant déballage déclenchent un écart. Ces paramètres sont fictifs. L’état du scellé, les omissions et les erreurs d’identité influencent la décision et le score sans modifier le signal calculé.
+
+Le tapis affiche la masse brute. Dans Réception, clique sur la masse pour confirmer la masse nette après déduction de l’emballage. Les boutons − et + simulent un décalage. Un bon se repose à plat dans son carton ouvert.
+
+### Placards, tiroirs et archives
+
+Maintiens **Ctrl** pour t’accroupir. Vise la façade et appuie sur **E** pour ouvrir ou fermer le meuble. Avec la main droite libre, le clic gauche fonctionne aussi. Pour fermer un meuble ouvert, tu peux aussi viser l’intérieur vide.
+
+Prends un objet et fais un **clic droit** à l’endroit voulu sur la tablette ou le fond du tiroir. Vise le rebord du tiroir ouvert pour déposer l’objet au milieu. Si l’objet manque de place, décale-le ou choisis un meuble plus grand. Clique directement sur l’objet pour le reprendre.
+
+Après le scan, ouvre **ARCHIVES** sous le comptoir de réception. Avec le bon en main droite, fais un **clic droit sur le classeur**. Pour le consulter, vise les intercalaires avec la main droite vide et appuie sur **E**. La caméra s’approche du classeur. La **molette** ou **← →** font défiler les bons. Le **clic gauche** reprend la feuille affichée. **Échap** ou **clic droit** la laisse dans le classeur.
 
 ### Utiliser un poste LIMS
 
@@ -80,6 +101,18 @@ Avec la spatule chargée, vise la surface puis maintiens le clic gauche. L’ann
 
 Le jeu additionne la masse des dépôts sur le plateau à la charge de la balance. Les dépôts sur la coupelle et la planche suivent leur support. Ailleurs, ils restent au point visé. Les transferts sont discrets et les traces liquides ne simulent ni ruissellement ni mélange entre résidus. Les réactifs se renouvellent automatiquement. Le sachet et la pipette ISTD représentent à chaque dose un nouveau consommable prêt à l’emploi.
 
+### Travail à froid et purification
+
+Avant de broyer, le bouton CRYO sélectionne le broyage à froid. Chaque transfert de ce broyat dans V01 produit un dégazage simulé. Le compteur, les bulles et la pression indiquent son évolution. Une fermeture anticipée peut faire sauter le bouchon. Clique sur les projections avec la main vide pour les nettoyer. En cas de perte du bouchon, Échap permet de le récupérer. Les durées et pressions du jeu ne sont pas des consignes de laboratoire.
+
+À gauche du broyeur, le bain de glace refroidit V01. Le pot HDPE au fond de la paillasse près de la balance reçoit le broyat d’une spatule chargée. Une spatule vide permet de le reprendre.
+
+Le transfert direct dans le flacon reste possible. Pour purifier, distribue le prélèvement avec la micropipette dans le module d-SPE derrière la glace. Attends la fin de MIX et SPIN, change de cône et prélève sur le même module.
+
+### Méthode et export
+
+Dans J → Méthode, modifie la transition, la polarité, l’énergie de collision, le temps de mesure, le volume et les répétitions. Référence restaure les réglages de départ dans le formulaire. Appliquer les valide. Rincer réduit la charge de la colonne. L’écran LC-MS/MS permet d’accélérer la séquence. Après RUN et la fin des injections, ouvre **J → Télécharger le ZIP** et choisis le fichier à enregistrer. L’archive contient la méthode de la séquence (`V01.cod.xlsx`), les pesées disponibles (`batch_infos.json`) et un chromatogramme `.mzML.json` par injection de V01. Le bouton **CSV et JSON** conserve les traces et le résumé dans le répertoire utilisateur de Godot.
+
 ### Peser les morceaux
 
 Le carnet note la découpe sans indiquer de masse. Pose un morceau seul sur le plateau à zéro ou dans la coupelle préalablement tarée. Dès que la lecture se stabilise, le carnet enregistre la pesée. Pour V01, les 10 g sont une consigne. La masse nette mesurée apparaît après la tare du tube vide et la stabilisation de la balance.
@@ -104,10 +137,10 @@ Prends le couteau avec un clic gauche. Le trait sur la planche indique l’axe d
 
 1. **Réception.** Contrôler le colis, enregistrer le lot et ouvrir le sachet sur le plateau du laboratoire. La balance et la coupelle sont également utilisables en exercice libre.
 2. **Mélange.** Placer les morceaux dans le broyeur de gauche. Rabattre le couvercle et maintenir MIX jusqu’à 100 %. Rouvrir le couvercle. Un mélange partiel peut donner un prélèvement biaisé.
-3. **Prise d’essai.** Reculer pour voir le tiroir vert à droite de la balance. Sortir V01, le poser sur le plateau, retirer le bouchon par le dessus et tarer le tube ouvert, vide et stable. Une spatulée contient jusqu’à 6 g. Maintenir le clic sur le tube pour verser par gramme. Viser 10 g nets. Pour corriger un excès, vider la spatule dans le bac Déchets puis cliquer sur le tube avec la spatule vide pour retirer 1 g. Attendre la stabilisation, reboucher et consigner la fiche au LIMS.
+3. **Prise d’essai.** Reculer pour voir le tiroir vert à droite de la balance. Sortir V01, le poser sur le plateau, retirer le bouchon par le dessus et tarer le tube ouvert, vide et stable. Une spatulée contient jusqu’à 6 g. Maintenir le clic sur le tube pour verser par gramme. Viser 10 g nets. Pour corriger un excès, vider la spatule dans le bac Déchets puis cliquer sur le tube avec la spatule vide pour retirer 1 g. Attendre la stabilisation et la fin du dégazage éventuel, reboucher et consigner la fiche au LIMS.
 4. **Extraction simulée.** Emporter V01, faire demi-tour avec F et le poser sur le support vert. Déboucher. Viser l’ouverture avec la micropipette rose préchargée pour ajouter une dose de 50 µL d’ISTD dans le jeu. Maintenir le clic avec le flacon ambré à bouchon bleu pour verser 10 mL d’ACN et relâcher. Ajouter le sachet de sels orange.
 5. **Séparation.** Refermer V01 et le poser sur le vortex bleu. Maintenir MIX. Placer ensuite le tube dans le logement vert du rotor. Utiliser CAPOT puis SPIN. À l’arrêt, rouvrir le capot et retirer le bouchon du tube.
-6. **Transfert.** Prendre la micropipette et cliquer sur les cônes jaunes. Prélever 1 mL en haut du tube puis cliquer sur le petit flacon LC. Viser trop bas entraîne de la matrice. Le réceptacle REBUT reçoit les cônes usagés et permet de vider un flacon ouvert.
+6. **Transfert.** Prendre la micropipette puis X, E sur les cônes jaunes et C pour monter le cône. Prélever 1 mL en haut du tube puis cliquer sur le petit flacon LC. Viser trop bas entraîne de la matrice. Le réceptacle REBUT reçoit les cônes usagés et permet de vider un flacon ouvert.
 7. **Mesure.** Fermer le flacon avec la capsule rouge et le déposer dans le rack bleu. Le blanc et les deux étalons sont préchargés. Cliquer sur un étalon pour l’exclure ou le réintégrer. Lancer RUN. Observer les deux pics, puis consulter le terminal LIMS sur la première paillasse.
 8. **Décision.** Ouvrir J et choisir de transmettre ou de demander une reprise. La qualité de la mesure et le choix final comptent dans le score. Commande suivante libère V01 et conserve les autres arrivages. Après trois lots, une nouvelle livraison commence.
 

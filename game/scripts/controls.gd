@@ -16,7 +16,7 @@ const DEFAULTS := {
 }
 const TITLES := {
 	"use":"Prendre ou utiliser","place":"Poser ou orienter","interact":"Interagir avec la cible",
-	"swap":"Échanger les objets","present":"Présenter le récipient","drop":"Lâcher ou annuler",
+	"swap":"Échanger les objets","present":"Combiner les deux mains","drop":"Lâcher ou annuler",
 	"pour":"Verser librement","lower":"Abaisser en continu","up":"Monter la main","down":"Descendre la main",
 	"forward":"Avancer","back":"Reculer","left":"Aller à gauche","right":"Aller à droite",
 	"sprint":"Sprinter","turn":"Faire demi-tour","journal":"Ouvrir le carnet",

@@ -2,8 +2,8 @@ extends RefCounted
 const Slices = preload("res://scripts/slices.gd")
 
 const FILE := "user://verger-session.cfg"
-const BATCH_FIELDS := "lot received intake_flags early bare unweighed incomplete uneven spilled spilled_ng recovered loaded jar spoon tube discarded jar_ng spoon_ng tube_ng discarded_ng solids homogeneity progress closed tared recorded submitted weighed"
-const ASSAY_FIELDS := "delivered missed calibration sampled_early solvent salts standard mixed separated late_standard leakage wet tip used dirty deep tip_ml tip_ng tip_is vial_ml vial_ng vial_is removed_ng removed_is waste_ml vial_closed analysis running result history"
+const BATCH_FIELDS := "reserve reserve_ng lot received intake_flags early bare unweighed incomplete uneven spilled spilled_ng recovered loaded jar spoon tube discarded jar_ng spoon_ng tube_ng discarded_ng solids homogeneity progress closed tared recorded submitted weighed"
+const ASSAY_FIELDS := "contact_dirt cleanup_ml cleanup_ng cleanup_is cleanup_dirt cleanup_time temperature degraded cold residual trapped popped splashed vent_loss tip_dirt vial_dirt delivered missed calibration sampled_early solvent salts standard mixed separated late_standard leakage wet tip used dirty deep tip_ml tip_ng tip_is vial_ml vial_ng vial_is removed_ng removed_is waste_ml vial_closed analysis running result history"
 
 static func pack(obj: Object, fields: String) -> Dictionary:
 	var data := {}
@@ -20,11 +20,13 @@ static func unpack(obj: Object, data: Dictionary, fields: String) -> void:
 static func save(lab, path := FILE) -> Error:
 	var p = lab.prep
 	var a = p.analysis
+	lab.storage.settle()
 	var cfg := ConfigFile.new()
 	cfg.set_value("lot","state",pack(p.batch,BATCH_FIELDS))
 	cfg.set_value("assay","state",pack(a.sample,ASSAY_FIELDS))
 	cfg.set_value("prep","state",pack(p,"stored capped drawer_open"))
 	cfg.set_value("bench","state",pack(a,"lid amount changed last_run rack_loaded decision"))
+	cfg.set_value("bench","lc",pack(a.lc,"memory fouling method"))
 	cfg.set_value("bench","spin",a.timer if a.turning else -1.0)
 	cfg.set_value("scale","state",pack(lab.balance,"tare tared_bowl"))
 	cfg.set_value("player","view",lab.camera.transform)
@@ -37,10 +39,13 @@ static func save(lab, path := FILE) -> Error:
 			info["faces"] = item.get_meta("faces")
 		bodies.append(info)
 	cfg.set_value("room","bodies",bodies)
+	cfg.set_value("room","storage",lab.storage.snapshot())
+	cfg.set_value("player","tutorial",lab.tutorial)
 	cfg.set_value("room","reception",lab.reception.snapshot())
 	if is_instance_valid(p.last_weighed_fruit):
 		cfg.set_value("scale","last_fruit",lab.items.find(p.last_weighed_fruit))
 	cfg.set_value("room","layout",lab.layout.snapshot())
+	cfg.set_value("room","stains",lab.spray.snapshot())
 	cfg.set_value("room","deposits",p.deposits.entries)
 	cfg.set_value("room","mixer",p.w.contents.snapshot())
 	return cfg.save(path)
@@ -52,9 +57,17 @@ static func restore(lab, path := FILE) -> Error:
 	var p = lab.prep
 	var a = p.analysis
 	var bodies: Array = cfg.get_value("room","bodies",[])
+	# Loose cone was appended after the original permanent items.
+	var cone_index: int = lab.items.find(a.bench.loose)
+	if bodies.size()==cone_index or (bodies.size()>cone_index and bodies[cone_index].has("index")):
+		bodies.insert(cone_index,{"pose":Transform3D.IDENTITY,"visible":false,"held":false})
+	var pot_index: int = lab.items.find(a.bench.reserve)
+	if bodies.size()==pot_index or (bodies.size()>pot_index and bodies[pot_index].has("index")):
+		bodies.insert(pot_index,{"pose":a.bench.reserve.transform,"visible":true,"held":false})
 	if bodies.size()<lab.items.size()-p.portions.size(): return ERR_FILE_CORRUPT
 	lab.restart()
 	lab.layout.restore(cfg.get_value("room","layout",{}))
+	unpack(a.lc,cfg.get_value("bench","lc",{}),"memory fouling method")
 	unpack(p.batch,cfg.get_value("lot","state"),BATCH_FIELDS)
 	unpack(a.sample,cfg.get_value("assay","state"),ASSAY_FIELDS)
 	# Old sessions included calculated masses in the operator's notes.
@@ -110,6 +123,7 @@ static func restore(lab, path := FILE) -> Error:
 	var last: int = cfg.get_value("scale","last_fruit",-1)
 	if last>=0 and last<lab.items.size(): p.last_weighed_fruit = lab.items[last]
 	p.w.contents.restore(p,cfg.get_value("room","mixer",[]))
+	lab.spray.restore(cfg.get_value("room","stains",[]))
 	p.deposits.restore(cfg.get_value("room","deposits",[]))
 	var spin: float = cfg.get_value("bench","spin",-1.0)
 	if spin>=0:
@@ -118,8 +132,10 @@ static func restore(lab, path := FILE) -> Error:
 		a.action = "spin"
 		a.tube.freeze = true
 	lab.reception.restore(cfg.get_value("room","reception",{}))
+	lab.storage.restore(cfg.get_value("room","storage",{}))
+	lab.tutorial = cfg.get_value("player","tutorial",true)
 	p.refresh()
 	if carried: lab.pick_up(carried,lab.aim_position())
 	if not a.sample.result.is_empty():
-		a.bench.peaks(a.sample.result.area/60000.0,a.sample.result.is/50000.0,1.0)
+		a.bench.peaks(a.sample.result.area/60000.0,a.sample.result.is/50000.0,1.0,a.sample.result)
 	return OK

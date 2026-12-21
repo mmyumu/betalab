@@ -20,7 +20,8 @@ static func build(root: Node3D) -> DirectionalLight3D:
 	sun.light_color = Color("fff0d6")
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 5.5
+	# Keep the camera-relative shadow fade beyond both rooms.
+	sun.directional_shadow_max_distance = 20.0
 	sun.shadow_blur = 2.0
 	var shell := StaticBody3D.new()
 	root.add_child(shell)
@@ -83,27 +84,21 @@ static func build(root: Node3D) -> DirectionalLight3D:
 	outside.name = "Outside"
 	root.add_child(outside)
 	outside.setup(env,sun)
+	for edge in [-2.95,2.78]:
+		F.box(shell,Vector3(edge,2.24,-1.045),Vector3(2.07 if edge<0 else 2.44,1.63,0.122),"b2d0d5")
 	for x in [-2.7,2.35]:
-		F.box(shell,Vector3(x,2.23,-0.85),Vector3(1.42,1.56,0.49),INK,0.048)
 		for s in [-1,1]:
-			F.box(shell,Vector3(x+s*0.349,2.24,-0.59),Vector3(0.685,1.51,0.06),"74bdbc",0.025)
-			F.box(shell,Vector3(x+s*0.082,1.76,-0.525),Vector3(0.034,0.28,0.042),CREAM,0.016)
+			root.storage.front(Vector3(x+s*0.349,2.39,-0.59),Vector2(0.685,1.21),"74bdbc",0,false,-s)
 	F.box(shell,Vector3(0,0.826,-0.21),Vector3(7.5,0.13,1.72),"326482",0.04)
 	F.box(shell,Vector3(0,0.88,-0.21),Vector3(7.55,0.075,1.75),"cdc6b7",0.033)
-	F.solid(shell,Vector3(0,0.8175,-0.21),Vector3(7.55,0.2,1.75))
-	F.solid(shell,Vector3(0,0.37,-0.21),Vector3(7.48,0.74,1.58))
+	F.solid(shell,Vector3(0,0.842,-0.21),Vector3(7.55,0.152,1.75))
+	F.solid(shell,Vector3(0,0.37,-0.59),Vector3(7.48,0.74,0.98))
 	for i in range(-4,5):
-		if i==2:
-			F.box(shell,Vector3(1.64,0.267,-0.21),Vector3(0.812,0.534,1.56),"5e99b2",0.018)
-			F.box(shell,Vector3(1.64,0.644,-0.133),Vector3(0.806,0.215,0.38),"234962")
-			for side in [-1,1]:
-				F.box(shell,Vector3(1.64+side*0.4,0.645,0.311),Vector3(0.017,0.22,0.55),"326482")
-		else:
-			F.box(shell,Vector3(i*0.82,0.395,-0.21),Vector3(0.812,0.745,1.56),"5e99b2",0.023)
+		F.box(shell,Vector3(i*0.82,0.395,-0.59),Vector3(0.812,0.745,0.98),"5e99b2",0.018)
+		F.box(shell,Vector3(i*0.82,0.028,0.205),Vector3(0.816,0.056,0.72),INK)
 		for j in 3:
 			if i==2 and j==2: continue
-			F.box(shell,Vector3(i*0.82,0.178+j*0.234,0.58),Vector3(0.795,0.224,0.065),"8fc7c8",0.022)
-			F.box(shell,Vector3(i*0.82,0.23+j*0.234,0.631),Vector3(0.21,0.029,0.061),INK,0.014)
+			if i<4: root.storage.front(Vector3(i*0.82,0.178+j*0.234,0.59),Vector2(0.795,0.224),"8fc7c8")
 	var tray := Vector3(-0.68,0.934,0.016)
 	F.box(shell,tray,Vector3(0.81,0.034,0.68),"157d80",0.016)
 	F.box(shell,tray+Vector3.UP*0.011,Vector3(0.79,0.021,0.66),"55c5ab",0.01)

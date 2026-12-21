@@ -2,6 +2,7 @@ extends CanvasLayer
 
 var card: PanelContainer
 var title: Label
+var detail: Label
 var hint: Label
 var help: Label
 var tag: Label
@@ -45,6 +46,7 @@ func _ready() -> void:
 	card.add_child(stack)
 	title = line(stack,"",16,"11756c",1)
 	hint = line(stack,"",23,"193950",1)
+	detail = line(stack,"",17,"31596b")
 	var bar := panel(self,"132e46e9",24)
 	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -75,7 +77,7 @@ func cursor(at: Vector2, value: String, fps: bool, carrying: bool) -> void:
 		tag.position = Vector2((view.x-tag.size.x)/2,view.y-128)
 	else:
 		tag.position = Vector2(clampf(at.x-tag.size.x*0.5,10,view.x-tag.size.x-10),maxf(10,at.y-53))
-	help.text = get_parent().controls.text("{move}  Marcher   •   {use}  Utiliser   •   {place}  Poser   •   {interact}  Interagir   •   {swap}  Échanger   •   {present}  Présenter   •   {journal}  Carnet   •   Échap  Pause")
+	help.text = get_parent().controls.text("{move}  Marcher   •   {use}  Utiliser   •   {place}  Poser   •   {interact}  Interagir   •   {swap}  Échanger   •   {present}  Combiner   •   {journal}  Carnet   •   Échap  Pause")
 
 func tone(hz: int, duration: float, gain := -14.0) -> void:
 	if muted: return

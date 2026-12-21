@@ -1,0 +1,11 @@
+name: betalab3d
+services:
+  game:
+    image: registry.mmyumu.fr/betalab3d:${NORMANDY_TAG}
+    container_name: betalab3d
+    restart: unless-stopped
+    networks: [internal]
+
+networks:
+  internal:
+    external: true

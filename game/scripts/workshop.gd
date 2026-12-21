@@ -12,6 +12,7 @@ var board: RigidBody3D
 var line: MeshInstance3D
 var motor: StaticBody3D
 var lid: StaticBody3D
+var cryo: StaticBody3D
 var jar: StaticBody3D
 var rotor: Node3D
 var pulp: MeshInstance3D
@@ -114,6 +115,11 @@ func build_mixer() -> void:
 	F.text(motor,"MIX",Vector3(0,0,0.058),0.04,INK)
 	F.solid(motor,Vector3(0,0,0.02),Vector3(0.15,0.14,0.09))
 
+	cryo = station(JAR+Vector3(-0.15,0.065,0.365))
+	F.box(cryo,Vector3.ZERO,Vector3(0.22,0.075,0.04),"98e8ff",0.012)
+	F.text(cryo,"CRYO",Vector3(0,0,0.022),0.042,INK)
+	F.solid(cryo,Vector3.ZERO,Vector3(0.22,0.075,0.04))
+
 func build_knife() -> void:
 	knife = tool("Couteau",98,Vector3(-2.015,0.989,0.09),0.043)
 	knife.set_meta("grip",Vector3(0,0.026,0.129))
@@ -202,12 +208,14 @@ func build_tools() -> void:
 
 func build_room() -> void:
 	var wing := station(Vector3(3.35,0,1.8))
-	F.box(wing,Vector3(0,0.42,0),Vector3(0.75,0.84,2.29),"659eb0",0.029)
+	F.box(wing,Vector3(0,0.04,0),Vector3(0.75,0.08,2.29),"659eb0",0.029)
 	F.box(wing,Vector3(0,0.866,0),Vector3(0.84,0.103,2.31),"cdc6b7",0.027)
-	F.solid(wing,Vector3(0,0.459,0),Vector3(0.84,0.918,2.31))
-	for z in [-0.75,0,0.75]:
-		F.box(wing,Vector3(-0.38,0.442,z),Vector3(0.042,0.73,0.734),"91c8c0",0.017)
-		F.box(wing,Vector3(-0.42,0.69,z),Vector3(0.04,0.036,0.22),INK,0.012)
+	F.solid(wing,Vector3(0,0.866,0),Vector3(0.84,0.104,2.31))
+	F.box(wing,Vector3(0,0.42,1.46),Vector3(0.75,0.84,0.64),"659eb0",0.018)
+	F.box(wing,Vector3(0,0.866,1.46),Vector3(0.84,0.103,0.65),"cdc6b7",0.02)
+	F.solid(wing,Vector3(0,0.459,1.46),Vector3(0.84,0.918,0.65))
+	for z in [-0.78,-0.17,0.44]:
+		get_parent().storage.front(wing.position+Vector3(-0.412,0.442,z),Vector2(0.60,0.73),"91c8c0",-PI/2)
 	F.batch(wing)
 	add_child(bin)
 	bin.position = Vector3(3.29,0.918,1.28)
@@ -220,9 +228,6 @@ func build_room() -> void:
 	drawer = station(Vector3(1.64,0.645,0.636))
 	F.box(drawer,Vector3.ZERO,Vector3(0.794,0.218,0.047),MINT,0.017)
 	F.solid(drawer,Vector3.ZERO,Vector3(0.794,0.218,0.047))
-	F.box(drawer,Vector3(0,-0.09,-0.252),Vector3(0.78,0.035,0.5),INK,0.014)
-	for i in [-1,1]:
-		F.box(drawer,Vector3(i*0.377,0,-0.25),Vector3(0.029,0.171,0.48),MINT,0.012)
+	get_parent().storage.front(drawer.position,Vector2(0.794,0.218),MINT,0,false,1,drawer)
 	F.box(drawer,Vector3(0,0.069,0.037),Vector3(0.25,0.033,0.06),GOLD,0.015)
-	F.box(drawer,Vector3(0,-0.009,-0.485),Vector3(0.76,0.158,0.023),MINT,0.008)
 	drawer_label = F.text(drawer,"RÉSERVE   /   V01",Vector3(0,-0.019,0.026),0.053,IVORY)

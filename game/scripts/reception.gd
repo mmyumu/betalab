@@ -11,6 +11,7 @@ var motions: Array[Tween] = []
 var door_tween: Tween
 var beam: MeshInstance3D
 var focus: Object
+var return_box := -1
 var shelf := -1
 var door_blocked := false
 var placing_on_tray := false
@@ -33,10 +34,11 @@ func log_event(i: int, words: String) -> void:
 
 func set_body(body: RigidBody3D, at: Vector3, show_body := true, fixed := false) -> void:
 	body.transform = Transform3D(Basis.IDENTITY,at)
-	body.freeze = fixed or not show_body
 	body.visible = show_body
 	body.collision_layer = 1 if show_body else 0
 	body.collision_mask = body.collision_layer
+	# Restore collision filters before waking a previously hidden body.
+	body.freeze = fixed or not show_body
 	body.sleeping = false
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO
@@ -54,21 +56,20 @@ func reset() -> void:
 	selected = -1
 	orders.clear()
 	clear_aim()
+	gross_text.text = "RÉCEPTION    •    0 g"
 	meter_text.text = "°C"
 	for obj in objects:
 		set_body(obj,obj.get_meta("home"),obj in [gun,meter] or obj in boxes)
 	for i in 3:
-		orders.append({"open":false,"empty":false,"read":false,"checked":false,"measured":-1.0,"registered":false,"arrival_scan":-1.0,
+		orders.append({"open":false,"empty":false,"bag_inside":true,"form_inside":true,"read":false,"checked":false,"measured":-1.0,"registered":false,"arrival_scan":-1.0,
 			"printed":false,"label":-1,"temp":6.0+i,"warm":0.0,"cold":-1,"done":false,"events":[],"unpacked":false})
 		flaps[i].rotation.x = 0
 		lab.prep.hide_item(lab.prep.fruits[i],true)
-		boxes[i].mass = 0.988
-		var shape: CollisionShape3D = boxes[i].get_child(0)
-		shape.shape.size.y = 0.372
-		shape.position.y = 0
+		configure_box(i)
 	refresh()
 
 func clear_aim() -> void:
+	return_box = -1
 	door_blocked = false
 	focus = null
 	shelf = -1
@@ -91,6 +92,7 @@ func refresh() -> void:
 		if not s.checked: b.intake_flags.append("État du sachet non vérifié")
 		if s.measured<0: b.intake_flags.append("Température non relevée")
 		elif s.measured>12: b.intake_flags.append("Température à vérifier")
+		if s.has("confirmed_net") and s.confirmed_net!=562: b.intake_flags.append("Masse de réception incohérente")
 		if s.label<0: b.intake_flags.append("Étiquette absente")
 		elif s.label!=active: b.intake_flags.append("Erreur d’identité du lot")
 		if s.warm>=60: b.intake_flags.append("Attente prolongée hors froid")
@@ -99,31 +101,94 @@ func refresh() -> void:
 func tick(dt: float) -> void:
 	var previous := int(clock)
 	clock += dt*MINUTES_PER_SECOND
+	for i in orders.size():
+		if orders[i].open and not orders[i].empty and not boxes[i].sleeping:
+			follow_box(i)
 	for s in orders:
 		if s.done: continue
 		var refrigerated: bool = s.cold>=0 and not opened
 		s.temp = move_toward(s.temp,4.0 if refrigerated else 21.0,dt*(0.14 if refrigerated else 0.045))
 		if not refrigerated and s.temp>12 and not s.unpacked: s.warm += dt*MINUTES_PER_SECOND
-	if previous!=int(clock): refresh()
+	if previous!=int(clock):
+		update_gross()
+		refresh()
 	if not lab.held: clear_aim()
 
-func open_box(i: int) -> void:
+func update_gross() -> void:
+	var grams := 0
+	for obj in objects+lab.items:
+		if not obj.visible or obj==lab.held or obj==lab.left: continue
+		var d: Vector3 = obj.position-CHECK
+		if absf(d.x)>0.47 or absf(d.z)>0.427 or d.y<0 or d.y>0.48: continue
+		if not obj.freeze and obj.linear_velocity.length()>0.05: continue
+		grams += roundi(obj.mass*1000)
+	gross_text.text = "RÉCEPTION    •    %d g" % grams
+	for i in 3:
+		if orders[i].open:
+			var bag: RigidBody3D = bags[i]
+			if resting_bag(bag) and bag.position.distance_to(CHECK+Vector3.UP*0.125)<0.2 and grams==570 and orders[i].get("gross")!=570:
+				orders[i].gross = grams
+				log_event(i,"Pesée du sachet • %d g brut")
+			continue
+		if orders[i].has("gross") or boxes[i]==lab.held or boxes[i]==lab.left: continue
+		if boxes[i].position.distance_to(CHECK+Vector3.UP*0.186)<0.2 and grams==988:
+			orders[i].gross = grams
+			log_event(i,"Pesée du colis • %d g brut" % grams)
+
+func check_mass(i: int, step: int) -> String:
+	var s: Dictionary = orders[i]
+	if not s.has("gross"): return "Pose le colis ou le sachet seul sur le tapis vert."
+	if step:
+		s.offset = clampi(s.get("offset",0)+step,-100,0)
+		s.erase("confirmed_net")
+		refresh()
+		return "Décalage de lecture %d g" % s.offset
+	var tare := 426 if s.gross==988 else 8
+	s.confirmed_net = s.gross+s.get("offset",0)-tare
+	log_event(i,"Masse nette confirmée • %d g" % s.confirmed_net)
+	return "Masse conforme" if s.confirmed_net==562 else "Écart de masse à vérifier"
+
+func remove_from_box(item: RigidBody3D) -> void:
+	if item not in forms and item not in bags: return
+	var i: int = item.get_meta("order")
+	var key := "bag_inside" if item in bags else "form_inside"
+	if not orders[i].get(key,false): return
+	orders[i][key] = false
+	configure_box(i)
+	item.freeze = false
+
+func follow_box(i: int) -> void:
+	var s: Dictionary = orders[i]
 	var box: RigidBody3D = boxes[i]
-	orders[i].open = true
-	box.freeze = true
+	if s.bag_inside: bags[i].transform = box.transform.translated_local(Vector3.DOWN*0.021)
+	if s.form_inside: forms[i].transform = box.transform.translated_local(Vector3.UP*(0.124 if s.bag_inside else -0.144))
+
+func configure_box(i: int) -> void:
+	var s: Dictionary = orders[i]
+	var box: RigidBody3D = boxes[i]
+	var base: CollisionShape3D = box.get_child(0)
+	base.shape.size.y = 0.035 if s.open else 0.372
+	base.position.y = -0.17 if s.open else 0.0
+	for wall in walls[i]: wall.disabled = not s.open
+	lid_targets[i].collision_layer = 1 if s.open else 0
+	s.empty = not s.bag_inside and not s.form_inside
 	box.mass = 0.410
-	var shape: CollisionShape3D = box.get_child(0)
-	shape.shape.size.y = 0.035
-	shape.position.y = -0.17
+	for item in [bags[i],forms[i]]:
+		if not (s.bag_inside if item==bags[i] else s.form_inside): continue
+		set_body(item,box.position,s.open,true)
+		if not s.open: box.mass += item.mass
+	follow_box(i)
+	box.freeze = s.open and not s.empty and box!=lab.held
+
+func open_box(i: int, opening := true) -> void:
+	update_gross()
+	orders[i].open = opening
+	configure_box(i)
 	var tween: Tween = flaps[i].create_tween()
 	motions.append(tween)
-	tween.tween_property(flaps[i],"rotation:x",-1.94,0.32).set_trans(Tween.TRANS_SINE)
-	set_body(bags[i],box.to_global(Vector3(0,-0.021,0)),true,true)
-	set_body(forms[i],box.to_global(Vector3(0,0.124,0)),true,true)
-	bags[i].basis = box.basis
-	forms[i].basis = box.basis
+	tween.tween_property(flaps[i],"rotation:x",-1.94 if opening else 0.0,0.32).set_trans(Tween.TRANS_SINE)
 	selected = i
-	log_event(i,"Ouverture du colis")
+	log_event(i,"Ouverture du colis" if opening else "Fermeture du colis")
 
 func scan(i: int) -> void:
 	selected = i
@@ -221,7 +286,9 @@ func click(obj: Object, hit: Dictionary, mouse: Vector2) -> bool:
 	if not obj is RigidBody3D or not obj.has_meta("delivery"): return false
 	var i: int = obj.get_meta("order")
 	if obj in boxes:
-		if orders[i].open and not orders[i].empty: return true
+		if orders[i].open and hit.get("lid",false):
+			open_box(i,false)
+			return true
 		if not orders[i].open and obj.to_local(hit.position).y>0.17:
 			open_box(i)
 			return true
@@ -241,14 +308,6 @@ func click(obj: Object, hit: Dictionary, mouse: Vector2) -> bool:
 		selected = i
 		orders[i].read = true
 		log_event(i,"Lecture du bon")
-	if obj in forms or obj in bags:
-		var other = forms[i] if obj in bags else bags[i]
-		var carton: RigidBody3D = boxes[i]
-		if not orders[i].empty and (not other.visible or other.position.distance_to(carton.position)>0.34):
-			orders[i].empty = true
-			var shape: CollisionShape3D = carton.get_child(0)
-			shape.shape.size.y = 0.372
-			shape.position.y = 0
 	obj.freeze = false
 	lab.pick_up(obj,mouse)
 	return true
@@ -346,6 +405,19 @@ func guide(mouse: Vector2) -> bool:
 		beam.scale.y = maxf(0.001,d.length())
 		beam.visible = true
 	if item in forms:
+		var i: int = forms.find(item)
+		var box: RigidBody3D = boxes[i]
+		var local: Vector3 = box.to_local(hit.position) if hit else Vector3.ONE
+		if orders[i].open and box!=lab.left and absf(local.x)<0.279 and absf(local.z)<0.27 and absf(local.y)<0.22:
+			return_box = i
+			item.basis = box.basis
+			lab.target = box.position+Vector3.UP*0.29
+			lab.target_ring.position = box.position+Vector3.UP*0.19
+			lab.target_ring.visible = true
+			return true
+		if hit and hit.normal.y>0.85 and hit.position.y>target.y:
+			station_target = true
+			lab.grip.placement(lab,hit.position)
 		var tilt := 0.0 if station_target else 1.05
 		item.rotation.x = tilt
 		if not station_target:
@@ -357,6 +429,12 @@ func place() -> bool:
 		lab.prep.message("Attends l’ouverture de la porte." if opened else "Ouvre d’abord le réfrigérateur.")
 		return true
 	var item: RigidBody3D = lab.held
+	if item in forms and return_box>=0:
+		var i := return_box
+		lab.drop()
+		orders[i].form_inside = true
+		configure_box(i)
+		return true
 	if item in bags and shelf>=0 and door_clear():
 		for s in orders:
 			if s.cold==shelf:
@@ -387,25 +465,28 @@ func use() -> bool:
 	elif item in forms:
 		lab.prep.message(code(i)+"   •   "+CLIENTS[i]+"   •   Pommes")
 	elif focus is RigidBody3D and focus.has_meta("delivery"):
-		var other: int = focus.get_meta("order")
-		if other<0: return true
-		var s: Dictionary = orders[other]
-		if item==gun and (focus in forms or focus in bags):
-			scan(other)
-		elif item==meter and focus in bags:
-			s.measured = s.temp
-			meter_text.text = "%.1f°" % s.temp
-			log_event(other,"Température relevée • %.1f °C" % s.temp)
-			lab.prep.message(code(other)+"   •   %.1f °C" % s.temp)
-		elif item in tags and focus in bags:
-			s.label = i
-			lab.drop()
-			set_body(item,item.position,false)
-			log_event(other,"Étiquette R%02d apposée" % (i+1))
-		else: lab.prep.message("Vise le sachet ou le bon.")
+		use_on(item,focus)
 	return true
 
-func prompt(obj: Object) -> String:
+func use_on(item: RigidBody3D, subject: RigidBody3D) -> void:
+	var other: int = subject.get_meta("order")
+	if other<0: return
+	var s: Dictionary = orders[other]
+	if item==gun and (subject in forms or subject in bags):
+		scan(other)
+	elif item==meter and subject in bags:
+		s.measured = s.temp
+		meter_text.text = "%.1f°" % s.temp
+		log_event(other,"Température relevée • %.1f °C" % s.temp)
+		lab.prep.message(code(other)+"   •   %.1f °C" % s.temp)
+	elif item in tags and subject in bags:
+		s.label = item.get_meta("order")
+		lab.release_item(item)
+		set_body(item,item.position,false)
+		log_event(other,"Étiquette R%02d apposée" % (s.label+1))
+	else: lab.prep.message("Vise le sachet ou le bon.")
+
+func prompt(obj: Object, on_lid := false) -> String:
 	var held: RigidBody3D = lab.held
 	if held:
 		if door_blocked:
@@ -419,6 +500,7 @@ func prompt(obj: Object) -> String:
 		if held==gun: return "{use}   •   Scanner le bon ou le sachet" if beam.visible else "Vise le code du sachet ou du bon   •   {place} pour poser"
 		if held==meter: return "{use}   •   Mesurer sur le sachet      {place}   •   Poser"
 		if held in tags: return "{use} sur le sachet   •   Coller l’étiquette"
+		if return_box>=0: return "{place}   •   Remettre le bon dans le carton"
 		if held in forms: return "{use}   •   Lire le bon      {place}   •   Poser"
 		return ""
 	if obj==door: return "Fermer le réfrigérateur" if opened else "Ouvrir le réfrigérateur"
@@ -426,8 +508,8 @@ func prompt(obj: Object) -> String:
 	if not obj is RigidBody3D or not obj.has_meta("delivery"): return ""
 	var i: int = obj.get_meta("order")
 	if obj in boxes:
-		if orders[i].empty: return "Prendre le carton vide"
-		if orders[i].open: return "Carton ouvert"
+		if on_lid: return "{use}   •   Refermer le carton"
+		if orders[i].open: return "{use}   •   Prendre le carton      {interact}   •   Refermer"
 		return "Dessus   •   Ouvrir      Face   •   Prendre le colis"
 	if obj in bags:
 		if orders[i].cold>=0: return "Sortir du réfrigérateur"
@@ -450,12 +532,14 @@ func advice() -> Array:
 	if item in forms: return [head,"Lève les yeux pour lire le bon, puis pose-le."]
 	if item==gun: return [head,"Vise le sachet puis clique pour enregistrer son code."]
 	if selected<0:
+		if lab.hover in boxes and not orders[boxes.find(lab.hover)].open:
+			return [head,"{use} sur le dessus du carton pour l’ouvrir."]
 		for i in 3:
 			if orders[i].cold>=0: return [head,code(i)+" est au froid. {turn} pour faire demi-tour."]
 		return [head,"Prends un colis par sa face ou ouvre-le par le dessus."]
 	var s: Dictionary = orders[selected]
 	if s.cold>=0: return [head,"Ferme le réfrigérateur." if opened else "Sachet au froid. Tu peux reprendre un autre colis."]
-	if not s.open: return [head,"Ouvre le carton de "+code(selected)+"."]
+	if not s.open and not s.empty: return [head,"Ouvre le carton de "+code(selected)+"."]
 	if not s.read: return [head,"Prends le bon posé sur le sachet."]
 	if not s.checked: return [head,"Clique sur la languette de couleur du sachet pour l’inspecter."]
 	if s.measured<0: return [head,"Prends le thermomètre jaune et vise le sachet."]
@@ -513,13 +597,13 @@ func restore(data: Dictionary) -> void:
 		if entry.get("left",false): lab.hold_left(objects[i])
 		if entry.held: lab.pick_up(objects[i],lab.aim_position())
 	for i in 3:
-		if orders[i].open:
-			boxes[i].mass = 0.410
-			flaps[i].rotation.x = -1.94
-			if orders[i].empty: continue
-			var shape: CollisionShape3D = boxes[i].get_child(0)
-			shape.shape.size.y = 0.035
-			shape.position.y = -0.17
+		var s: Dictionary = orders[i]
+		if not s.has("bag_inside"):
+			for item in [bags[i],forms[i]]:
+				var inside: bool = item.visible and item.freeze and item!=lab.left and item.position.distance_to(boxes[i].position)<0.18
+				s["bag_inside" if item==bags[i] else "form_inside"] = not s.open or inside
+		flaps[i].rotation.x = -1.94 if s.open else 0.0
+		if not legacy: configure_box(i)
 	refresh()
 
 func next_order() -> void:
@@ -535,9 +619,17 @@ func next_order() -> void:
 	for step in 3:
 		if not data.orders[next].done: break
 		next = (next+1)%3
+	var lc = lab.prep.analysis.lc
+	var column := [lc.memory,lc.fouling,lc.method]
+	var stored: Dictionary = lab.storage.snapshot()
 	var positions: Dictionary = lab.layout.snapshot()
 	lab.restart()
 	lab.layout.restore(positions)
-	if not data.orders[next].done and not data.legacy: restore(data)
+	if not data.orders[next].done and not data.legacy:
+		restore(data)
+		lab.storage.restore(stored)
+		lc.memory = column[0]
+		lc.fouling = column[1]
+		lc.method = column[2]
 	lab.prep.batch.lot = next
 	lab.prep.refresh()

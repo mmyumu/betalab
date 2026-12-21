@@ -140,7 +140,7 @@ func traceability() -> void:
 	await move_to(-4.52)
 	await take(r.tags[1])
 	await move_to(-7.2)
-	click(r.bags[2].position)
+	click(r.bags[2].position+Vector3.UP*0.12)
 	await take(r.bags[2])
 	await move_to(-0.68)
 	await unpack_on_tray(r.bags[2])

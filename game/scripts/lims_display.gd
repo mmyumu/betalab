@@ -67,6 +67,7 @@ func execute() -> void:
 				notice = "Étiquette envoyée à l’imprimante."
 		1:
 			if p.stored: notice = "Sors le tube V01 du tiroir."
+			elif not p.batch.recorded or not p.capped: notice = "Vérifie la masse nette et ferme le tube."
 			else:
 				p.batch.submitted = true
 				p.refresh()
@@ -108,6 +109,14 @@ func click(p: Vector2) -> void:
 		select_order(int((p.y-253)/62))
 		print_focus = true
 		refresh()
+	elif tab==0 and Rect2(925,449,277,100).has_point(p):
+		notice = lab.reception.check_mass(row,(-1 if p.x<1065 else 1) if p.y>504 else 0)
+		refresh()
+	elif tab==2 and lab.prep.analysis.sample.running and Rect2(36,579,400,58).has_point(p):
+		var a = lab.prep.analysis
+		a.sample.analysis = 1.5*(3+a.last_run.get("runs",[{}]).size())
+		a.sample.log_action("Fin d’acquisition accélérée")
+		refresh()
 	elif Rect2(866,579,338,58).has_point(p):
 		print_focus = tab==0
 		execute()
@@ -128,8 +137,8 @@ func _draw() -> void:
 	box(0,0,1240,76,INK)
 	box(36,20,13,35,"54dec0")
 	box(54,32,13,23,"ffbc55")
-	line(84,50,"Betalab",32,PAPER)
-	line(230,49,"LIMS   /   LE VERGER",23,"80e6d6",true)
+	line(84,50,"BetaLab",32,PAPER)
+	line(230,49,"LIMS   /   3D",23,"80e6d6",true)
 	line(770,47,"●   %02d:%02d   SIMULATION" % [int(r.clock)/60,int(r.clock)%60],20,"aae9da",true)
 	if focused:
 		box(1070,10,145,52,"41778a" if Rect2(1070,10,145,52).has_point(hover) else "285568")
@@ -158,6 +167,9 @@ func _draw() -> void:
 	if notice!="": line(38,616,notice,23,TEAL)
 	elif tab==0: line(38,616,"Sélection   /   "+r.code(row)+"   •   "+r.CLIENTS[row],22,DIM)
 	elif tab==1: line(38,616,"Fiche enregistrée" if b.submitted else "Fiche en cours de saisie",23,TEAL)
+	elif tab==2 and a.sample.running:
+		box(36,579,400,58,TEAL)
+		line(58,616,"Accélérer la fin de la séquence",22,PAPER)
 	elif tab==3: line(38,616,a.decision if a.decision!="" else "Décision dans le carnet du laboratoire",22,DIM)
 	box(0,658,1240,62,"dbe8ed")
 	line(36,697,"Q D / ← →  Onglets     Z S / ↑ ↓  Parcourir     E / Entrée  Valider     Échap  Quitter" if focused else "BETALAB    /    POSTE DE TRAVAIL                                      LIMS",22,DIM,true)
@@ -188,8 +200,18 @@ func reception(r) -> void:
 	line(56,526,"Consulté" if selected.read else "À consulter")
 	line(394,486,"Scellé",20,DIM)
 	line(394,526,("Rompu" if row==2 else "Intact") if selected.checked else "Non vérifié")
-	line(787,486,"Étiquette",20,DIM)
-	line(787,526,"R%02d apposée" % (selected.label+1) if selected.label>=0 else ("Imprimée" if selected.printed else "Non imprimée"))
+	line(683,486,"Étiquette",20,DIM)
+	line(683,526,"R%02d apposée" % (selected.label+1) if selected.label>=0 else ("Imprimée" if selected.printed else "Non imprimée"))
+
+	box(925,449,277,53,TEAL)
+	var reading := "Vérifier la masse"
+	if selected.has("gross"):
+		reading = "%d g brut  ·  %s" % [selected.gross+selected.get("offset",0),"%d g net" % selected.confirmed_net if selected.has("confirmed_net") else "Confirmer"]
+	line(939,484,reading,20,PAPER)
+	box(925,506,137,43,"e1f3f0")
+	box(1067,506,135,43,"e1f3f0")
+	line(953,535,"− 1 g",20,TEAL)
+	line(1100,535,"+ 1 g",20,TEAL)
 
 func fields(values: Array) -> void:
 	for i in values.size():

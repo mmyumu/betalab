@@ -10,6 +10,8 @@ const BODY := 2
 const PORTRAIT := 4
 var shoes: Array[Node3D] = []
 var shadows: Array[MeshInstance3D] = []
+var coat: Node3D
+var thighs: Array[Node3D] = []
 var shins: Array[Node3D] = []
 var arms: Array[Node3D] = []
 var sleeves: Array[MeshInstance3D] = []
@@ -22,7 +24,7 @@ var sprout: Node3D
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	portrait = F.group(self)
-	var coat := F.group(self)
+	coat = F.group(self)
 	var fabric := F.lathe(coat,[Vector2(0.244,0.784),Vector2(0.246,0.81),Vector2(0.223,1.016),Vector2(0.189,1.185),Vector2(0.213,1.392),Vector2(0.224,1.48),Vector2(0.157,1.534),Vector2(0.072,1.546)],COAT)
 	fabric.scale.z = 0.66
 	# The placket and snaps follow the front curve down to the hem.
@@ -70,6 +72,10 @@ void fragment() {
 				F.ball(pocket,Vector3(dx,0.094,-0.016),Vector3(0.008,0.012,0.007),NAVY)
 		var lapel := F.box(coat,Vector3(side*0.053,1.448,-0.141),Vector3(0.043,0.131,0.014),SEAM,0.008)
 		lapel.rotation.z = -side*0.55
+		var thigh := F.group(self)
+		F.disc(thigh,Vector3.DOWN*0.19,0.088,0.38,NAVY)
+		F.ball(thigh,Vector3.DOWN*0.38,Vector3.ONE*0.171,NAVY)
+		thighs.append(thigh)
 		var shin := F.group(self,Vector3(side*0.119,0.85,0))
 		F.disc(shin,Vector3.DOWN*0.37,0.085,0.75,NAVY)
 		F.disc(shin,Vector3.DOWN*0.71,0.087,0.05,"335c74")
@@ -127,7 +133,15 @@ func build_head() -> void:
 func follow(eye: Camera3D, movement: Vector3, dt: float, left_hand: Node3D, right_hand: Node3D) -> void:
 	rotation.y = eye.rotation.y
 	position = Vector3(eye.position.x,0,eye.position.z)+basis.z*0.253
+	# Bend from the collar so the coat stays below the eyes at every height.
+	var crouch := clampf((1.73-eye.position.y)/1.05,0,1)
+	portrait.position = Vector3(0,eye.position.y-1.73,0)
+	var collar := Vector3.UP*1.546
+	coat.rotation.x = -1.16*crouch
+	coat.position = portrait.position+collar-coat.basis*collar
+	var hip := coat.transform*(Vector3.UP*0.85)
 	# Drive the step cycle from actual distance so blocked motion stops it.
+	movement.y = 0
 	var distance := movement.length()
 	phase = fmod(phase+distance*TAU/1.26,TAU)
 	sprout.rotation.z = 0.19+sin(phase*2)*stride.length()*0.32
@@ -139,15 +153,24 @@ func follow(eye: Camera3D, movement: Vector3, dt: float, left_hand: Node3D, righ
 		var lift := maxf(0,cos(phase)*side)*stride.length()*0.068
 		var swing := stride*step*0.16
 		swing.x *= 0.39
+		swing.z *= 1.0-0.60*crouch
 		var shoe := shoes[i]
-		shoe.position = Vector3(side*0.138,lift,-0.10)+swing
+		shoe.position = Vector3(side*0.138,lift,-0.10+0.08*crouch)+swing
 		shadows[i].position = Vector3(shoe.position.x,0.002,shoe.position.z-0.061)
 		var shin := shins[i]
+		var thigh := thighs[i]
+		thigh.position = hip+Vector3.RIGHT*side*0.119
+		var ankle := shoe.position+Vector3.UP*0.11
+		var axis := ankle-thigh.position
+		var bend := sqrt(maxf(0,0.38*0.38-axis.length_squared()/4))
+		shin.position = thigh.position+axis/2+Vector3.FORWARD.slide(axis.normalized()).normalized()*bend
+		thigh.quaternion = Quaternion(Vector3.DOWN,(shin.position-thigh.position).normalized())
 		var lower_leg := shoe.position+Vector3.UP*0.11-shin.position
 		shin.quaternion = Quaternion(Vector3.DOWN,lower_leg.normalized())
 		shin.scale.y = lower_leg.length()/0.74
 		var hand := left_hand if i==0 else right_hand
 		var arm := arms[i]
+		arm.position = coat.transform*Vector3(side*0.246,1.435,0)-portrait.position
 		var length := 0.51
 		if hand.visible:
 			# Connect the portrait to the rendered grip without stretching the glove.
@@ -155,7 +178,7 @@ func follow(eye: Camera3D, movement: Vector3, dt: float, left_hand: Node3D, righ
 			arm.quaternion = Quaternion(Vector3.DOWN,reach.normalized())
 			length = maxf(0.04,reach.length()-0.097)
 		else:
-			arm.rotation = Vector3(0.09+swing.z,0,0)
+			arm.rotation = Vector3(0.09+0.96*crouch+swing.z,0,0)
 		sleeves[i].scale.y = length/0.51
 		sleeves[i].position.y = -length*0.5
 		gloves[i].position.y = -length

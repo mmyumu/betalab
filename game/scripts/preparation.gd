@@ -18,7 +18,6 @@ var notice := ""
 var remaining := 0.0
 var destination := ""
 var transfer_at := 0.0
-var drawer_tween: Tween
 var hinge: Tween
 var last_weighed_fruit: RigidBody3D
 
@@ -43,7 +42,6 @@ func reset() -> void:
 	last_weighed_fruit = null
 	cancel()
 	if hinge: hinge.kill()
-	if drawer_tween: drawer_tween.kill()
 	for item in portions:
 		lab.items.erase(item)
 		lab.remove_child(item)
@@ -85,8 +83,11 @@ func cancel() -> void:
 	for part in w.stream: part.visible = false
 
 func refresh() -> void:
+	w.cryo.get_child(1).text = "CO₂ ✓" if analysis.sample.cold else "CRYO"
 	w.cap_on.visible = capped
 	w.tube.mass = (18.0+batch.tube+(4 if capped else 0))/1000
+	analysis.bench.reserve.mass = (38.0+batch.reserve)/1000.0
+	analysis.bench.reserve_label.text = "HDPE" if batch.reserve==0 else "HDPE\nBROYAT"
 	w.spoon.mass = (22.0+batch.spoon)/1000
 	w.scoop.visible = batch.spoon>0
 	w.bin.residue.visible = batch.discarded>0
@@ -121,6 +122,7 @@ func prompt(obj: Object) -> String:
 	if task=="dose": return "Relâcher pour arrêter"
 	if lab.held:
 		match destination:
+			"reserve": return "Déposer le broyat dans le pot" if batch.spoon else "Prélever dans le pot"
 			"return": return "Remettre le broyat dans la cuve"
 			"recover": return "Reprendre le broyat"
 			"spill": return "Verser   •   "+{"pan":"Plateau de pesée","bowl":"Coupelle","board":"Planche","bench":"Hors récipient"}[deposits.support]
@@ -133,6 +135,7 @@ func prompt(obj: Object) -> String:
 			"board": return "Poser sur la planche"
 		if lab.held==w.spoon and batch.spoon: return "Spatule chargée"
 		return ""
+	if obj==w.cryo: return "Broyage à froid • CO₂"
 	if obj==w.motor: return "Maintenir pour broyer"
 	if obj==w.lid: return "Ouvrir" if batch.closed else "Fermer le couvercle"
 	if obj==w.drawer: return "Fermer le tiroir" if drawer_open else "Ouvrir le tiroir V01"
@@ -159,14 +162,20 @@ func can_take(obj: RigidBody3D) -> bool:
 	return true
 
 func click(obj: Object, mouse: Vector2) -> bool:
+	if obj==w.cryo:
+		if batch.progress>0 or task!="":
+			message("Sélectionne CRYO avant de broyer.")
+		else:
+			analysis.sample.cold = not analysis.sample.cold
+			refresh()
+			message("Broyage à froid • laisse dégazer V01 avant fermeture." if analysis.sample.cold else "Broyage ambiant")
+		return true
 	if analysis.click(obj,mouse): return true
-	if obj==w.drawer:
-		drawer_open = not drawer_open
-		if drawer_tween: drawer_tween.kill()
-		drawer_tween = w.drawer.create_tween()
-		drawer_tween.tween_property(w.drawer,"position:z",1.17 if drawer_open else 0.636,0.32).set_trans(Tween.TRANS_SINE)
+	if obj==w.drawer: return lab.storage.interact(obj)
 	elif obj==w.tube and stored: return false
 	elif obj==w.tube and capped and cap_hit(mouse):
+		if analysis.sample.pressure(batch.tube)>1.08: lab.spray.burst(w.tube,false)
+		analysis.sample.release_gas(batch,false)
 		capped = false
 		hide_item(w.cap,false)
 		w.cap.position = w.tube.position+Vector3.UP*0.17
@@ -258,6 +267,10 @@ func guide(mouse: Vector2) -> void:
 	if held==w.spoon and destination=="collect" and batch.spoon and task!="collect":
 		destination = "return"
 		deposits.mark(w.jar.position+Vector3.UP*0.633,not batch.closed,2.4)
+	if held==w.spoon and obj==analysis.bench.reserve:
+		destination = "reserve"
+		lab.target_ring.visible = false
+		lab.target = analysis.bench.reserve.position+Vector3.UP*0.22+tip_offset
 	if held==w.spoon and obj==w.bin:
 		destination = "bin"
 		lab.target = w.bin.position+Vector3.UP*0.48+tip_offset
@@ -301,6 +314,10 @@ func use() -> bool:
 			batch.spoon_ng = 0
 			batch.update_progress()
 			refresh()
+		"reserve":
+			batch.transfer_reserve()
+			analysis.sample.log_action("Pot HDPE • transfert à la spatule")
+			refresh()
 		"recover":
 			deposits.recover(batch)
 			refresh()
@@ -318,10 +335,7 @@ func use() -> bool:
 			batch.discard()
 			refresh()
 		"seal":
-			lab.drop()
-			hide_item(w.cap,true)
-			capped = true
-			refresh()
+			lab.seal(w.cap)
 		_: return false
 	remaining = 0
 	return true
@@ -452,7 +466,12 @@ func tick(delta: float) -> void:
 				part.position = w.spoon.to_global(Vector3(0,0,-0.148)).lerp(end,fmod(elapsed*4+i*0.2,1.0))
 			if elapsed>=transfer_at and w.spoon.position.distance_to(lab.target)<0.05:
 				transfer_at = elapsed+0.29
-				if destination=="dose": batch.dose()
+				if destination=="dose":
+					batch.dose()
+					if lab.spray.soiled(w.spoon): analysis.sample.contact_dirt += 0.04
+					if analysis.sample.cold:
+						analysis.sample.residual += 9.0
+						analysis.sample.temperature = 2.0
 				else:
 					deposits.deposit(1,batch.spill(),"pulp")
 					analysis.sample.log_action("Broyat versé hors V01")
@@ -468,6 +487,11 @@ func tick(delta: float) -> void:
 		refresh()
 
 func instructions() -> Array:
+	if remaining>0 and notice.begins_with("Surpression"): return ["INCIDENT   /   V01",notice]
+	if analysis.sample.residual>0 or analysis.sample.trapped>0:
+		if capped and analysis.sample.residual>0: return ["SURPRESSION   •   %.2f bar" % analysis.sample.pressure(batch.tube),"CO₂ piégé dans V01 !"]
+		if capped: return ["CO₂ PIÉGÉ","V01 sous pression • %.2f bar" % analysis.sample.pressure(batch.tube)]
+		return ["DÉGAZAGE   •   CO₂","Garde V01 ouvert encore %.1f s." % (analysis.sample.residual/6)]
 	if remaining>0: return ["À NOTER   /   V01",notice]
 	var intake: Array = lab.reception.advice()
 	if intake: return intake
@@ -476,7 +500,7 @@ func instructions() -> Array:
 	if not batch.received and not batch.early and not board_fruit():
 		if lab.balance.load_items or lab.balance.tare:
 			return lab.Lesson.describe(lab.balance,lab.bowl)
-		return ["LOT %02d    /    VERGER    •    {journal}   Carnet" % (batch.lot+1),"Scanne le bon à la réception ou commence la préparation."]
+		return ["LOT %02d    •    {journal}   Carnet" % (batch.lot+1),"Scanne le bon à la réception ou commence la préparation."]
 	if batch.loaded_mass()<562:
 		var head := "02   /   DÉCOUPE ET CHARGEMENT"
 		if portions.size():

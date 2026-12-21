@@ -3,6 +3,7 @@ config_version=5
 [application]
 config/project_settings_override="user://renderer.cfg"
 config/name="Betalab · Le verger"
+config/name.web="BetaLab 3D"
 run/main_scene="res://lab.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 [display]

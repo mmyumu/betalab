@@ -15,7 +15,7 @@ var footprint_offset := 0.0
 const SURFACES := [
 	Rect2(-3.775,-0.995,7.55,1.66),
 	Rect2(-2.93,2.632,5.86,0.92),
-	Rect2(2.93,-0.995,0.84,3.95)
+	Rect2(2.93,-0.995,0.84,4.55)
 ]
 const EDGE_ASSIST := 0.15
 const DIRECTIONS := [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN,
@@ -27,7 +27,7 @@ func setup(parent) -> void:
 	var w = lab.prep.w
 	register("Déchets",[w.bin],w.bin.SIZE)
 	register("Balance",[lab.balance],Vector3(0.76,0.28,0.82),0.076)
-	register("Broyeur",[w.jar,w.lid,w.motor],Vector3(0.63,0.86,0.69),0.053)
+	register("Broyeur",[w.jar,w.lid,w.motor,w.cryo],Vector3(0.63,0.86,0.69),0.053)
 	register("Vortex",[b.vortex,b.v_key],Vector3(0.53,0.26,0.59),-0.032)
 	register("Support",[b.stand],Vector3(0.37,0.04,0.37))
 	register("Cônes",[b.tips],Vector3(0.34,0.23,0.385))

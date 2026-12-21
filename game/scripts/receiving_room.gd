@@ -14,6 +14,8 @@ const CHECK := Vector3(-5.71,0.918,0.12)
 const COLD := Vector3(-7.86,0,3.16)
 var boxes := []
 var flaps := []
+var lid_targets := []
+var walls := []
 var bags := []
 var forms := []
 var tags := []
@@ -22,6 +24,7 @@ var receipts := []
 var objects: Array[RigidBody3D] = []
 var gun: RigidBody3D
 var meter: RigidBody3D
+var gross_text: Label3D
 var meter_text: Label3D
 var monitor: StaticBody3D
 var printer: StaticBody3D
@@ -102,14 +105,14 @@ func setup(parent) -> void:
 		F.solid(room,cart+Vector3.UP*y,Vector3(2.15,0.076,0.862))
 	F.box(room,cart+Vector3(0,0.88,0.432),Vector3(1.93,0.044,0.012),GOLD)
 	var counter := Vector3(-5.32,0,-0.16)
-	F.box(room,counter+Vector3.UP*0.427,Vector3(2.57,0.85,1.5),"548a99",0.027)
+	F.box(room,counter+Vector3.UP*0.036,Vector3(2.57,0.072,1.5),"548a99",0.027)
 	F.box(room,counter+Vector3.UP*0.868,Vector3(2.65,0.10,1.58),WHITE,0.03)
-	F.solid(room,counter+Vector3.UP*0.459,Vector3(2.65,0.918,1.58))
+	F.solid(room,counter+Vector3.UP*0.868,Vector3(2.65,0.1,1.58))
 	for i in 3:
-		F.box(room,counter+Vector3((i-1)*0.85,0.446,0.75),Vector3(0.836,0.73,0.048),"85c7bd",0.019)
-		F.box(room,counter+Vector3((i-1)*0.85,0.716,0.782),Vector3(0.28,0.039,0.049),INK,0.01)
+		lab.storage.front(counter+Vector3((i-1)*0.85,0.446,0.77),Vector2(0.836,0.73),"85c7bd",0,i==1)
 	F.box(room,CHECK,Vector3(0.938,0.004,0.854),"63bfad",0.002)
-	F.text(room,"CONTRÔLE   /   LOT",CHECK+Vector3(0,0.004,0.364),0.052,INK,-PI/2)
+	F.box(room,CHECK+Vector3(0,-0.058,0.517),Vector3(0.62,0.092,0.035),INK,0.009)
+	gross_text = F.text(room,"RÉCEPTION    •    0 g",CHECK+Vector3(0,-0.058,0.537),0.045,"a6ffe4")
 	var direction := F.group(room,Vector3(-5.42,1.6,3.66))
 	direction.rotation.y = PI
 	wall_sign(direction,Vector3.ZERO,"←    LABORATOIRE    /    PRÉPARATION",2.66)
@@ -178,8 +181,11 @@ func parcel(i: int, pos: Vector3) -> void:
 	var code := "PV-%03d" % (241+i)
 	var box := tool("Colis "+code,"box",pos,Vector3(0.61,0.372,0.585),988,i)
 	boxes.append(box)
+	walls.append([])
 	F.box(box,Vector3(0,-0.17,0),Vector3(0.61,0.032,0.585),"b47b44")
 	for side in [-1,1]:
+		walls[i].append(F.solid(box,Vector3(0.292*side,0,0),Vector3(0.026,0.367,0.58)))
+		walls[i].append(F.solid(box,Vector3(0,0,0.281*side),Vector3(0.58,0.367,0.021)))
 		F.box(box,Vector3(0.292*side,0,0),Vector3(0.026,0.367,0.58),"ce9657",0.006)
 		F.box(box,Vector3(0,0,0.281*side),Vector3(0.58,0.367,0.021),"d8a361",0.006)
 	F.box(box,Vector3(0,0.014,0.294),Vector3(0.474,0.216,0.006),WHITE)
@@ -189,6 +195,13 @@ func parcel(i: int, pos: Vector3) -> void:
 	F.text(box,"POMMES   ↑  ↑",Vector3(0.029,-0.029,0.301),0.034,INK)
 	var lid := F.group(box,Vector3(0,0.185,-0.29))
 	flaps.append(lid)
+	# The hinged lid is selectable without pushing neighbouring parcels.
+	var surface := Area3D.new()
+	lid.add_child(surface)
+	surface.monitoring = false
+	surface.monitorable = false
+	F.solid(surface,Vector3(0,0,0.29),Vector3(0.612,0.019,0.586))
+	lid_targets.append(surface)
 	F.box(lid,Vector3(0,0,0.29),Vector3(0.612,0.019,0.586),"e2b476",0.006)
 	F.box(lid,Vector3(0,0.012,0.29),Vector3(0.083,0.008,0.585),"a87240")
 	F.box(lid,Vector3(0,0.019,0.35),Vector3(0.373,0.006,0.199),WHITE)
