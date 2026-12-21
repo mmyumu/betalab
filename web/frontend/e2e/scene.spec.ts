@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
 
+// The 3D bench is rendered in WebGL, which CI runners draw in software: a
+// pointer move that redraws the scene can take a second there. Its tests get
+// the time a slow frame rate needs, not the budget of a 2D page.
+const webglTimeout = 180_000;
+const webglExpect = expect.configure({ timeout: 15_000 });
+
 test("move the LIMS and the bench without unlocking and retain both positions", async ({
   page,
 }) => {
@@ -102,21 +108,25 @@ test("arrange one station independently, reload and return it to its stand", asy
   await page.goto("/");
   await page.getByRole("button", { name: "New experiment" }).click();
   const grip = page.getByTestId("move-station_1");
+  // Measure the station, not its grip: once moved, a Return to bench button
+  // joins the grip in the centred title row and shifts it sideways.
+  const station = grip.locator("xpath=ancestor::article[1]");
   await expect(grip).toBeVisible();
-  const start = (await grip.boundingBox())!;
-  const other = page.getByTestId("move-station_2");
+  const handle = (await grip.boundingBox())!;
+  const start = (await station.boundingBox())!;
+  const other = page.getByTestId("move-station_2").locator("xpath=ancestor::article[1]");
   const second = await other.boundingBox();
-  await page.mouse.move(start.x + 12, start.y + 10);
+  await page.mouse.move(handle.x + 12, handle.y + 10);
   await page.mouse.down();
-  await page.mouse.move(start.x - 58, start.y + 110, { steps: 10 });
+  await page.mouse.move(handle.x - 58, handle.y + 110, { steps: 10 });
   await page.mouse.up();
-  await expect.poll(async () => (await grip.boundingBox())?.x).toBe(start.x - 70);
+  await expect.poll(async () => (await station.boundingBox())?.x).toBe(start.x - 70);
   expect(await other.boundingBox()).toEqual(second);
   await page.reload();
   await expect(grip).toBeVisible();
-  await expect.poll(async () => (await grip.boundingBox())?.y).toBe(start.y + 100);
+  await expect.poll(async () => (await station.boundingBox())?.y).toBe(start.y + 100);
   await grip.press("Home");
-  await expect.poll(async () => (await grip.boundingBox())?.x).toBe(start.x);
+  await expect.poll(async () => (await station.boundingBox())?.x).toBe(start.x);
 });
 
 test("pan the room and return to a station through the lab map", async ({ page }) => {
@@ -241,6 +251,8 @@ test("watch a loaded centrifuge separate the sample from its power switch", asyn
 });
 
 test("handle caps on the 3D bench and pour from the water tube into the vial", async ({ page }) => {
+  test.setTimeout(webglTimeout);
+  const expect = webglExpect;
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
@@ -298,6 +310,8 @@ test("move the reception tote by its body without opening it", async ({ page }) 
 });
 
 test("take stock from the shelf and pipette it into a vial from the 3D rack", async ({ page }) => {
+  test.setTimeout(webglTimeout);
+  const expect = webglExpect;
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await page.getByRole("button", { name: "New experiment" }).click();
@@ -333,6 +347,8 @@ test("take stock from the shelf and pipette it into a vial from the 3D rack", as
 });
 
 test("carry a solvent reserve onto the mat and keep its location after reload", async ({ page }) => {
+  test.setTimeout(webglTimeout);
+  const expect = webglExpect;
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await page.getByRole("button", { name: "New experiment" }).click();
