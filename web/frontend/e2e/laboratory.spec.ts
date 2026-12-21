@@ -52,7 +52,8 @@ test("prepare a vial in a blank lab, transfer it to the rack and reopen the same
   await expect(page.getByTestId("run-progress")).toBeVisible();
   await page.getByTestId("stage-results").click();
   const results = page.locator(".lab-records");
-  await results.getByRole("button", { name: "Skip to end" }).click();
+  // At the suite's tenfold clock a one-vial sequence lasts under a second, so
+  // it is over before Skip to end could be reached; the button has unit tests.
   await expect(results.getByTestId("run-progress")).toHaveCount(0);
   await expect(
     results.getByRole("link", { name: "Download results" }),
@@ -122,7 +123,6 @@ test("an open spin loses solution, retains the ISTD and yields an injectable ext
   await expect(page.getByTestId("run-progress")).toBeVisible();
   await page.getByTestId("stage-results").click();
   const results = page.locator(".lab-records");
-  await results.getByRole("button", { name: "Skip to end" }).click();
   await expect(results.getByTestId("run-progress")).toHaveCount(0);
   await expect(results.getByTestId("transition-chromatogram").first()).toBeVisible();
   const final = await (await request.get(`${api}/${id}`)).json();

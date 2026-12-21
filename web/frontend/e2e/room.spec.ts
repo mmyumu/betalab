@@ -1,4 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect as baseExpect, test, type Page } from "@playwright/test";
+
+// The room is rendered in WebGL, which CI runners draw in software: a pointer
+// move that redraws the scene can take a second there. Each walkthrough gets
+// the time a slow frame rate needs, not the budget of a 2D page.
+test.describe.configure({ timeout: 240_000 });
+const expect = baseExpect.configure({ timeout: 15_000 });
 
 async function enter(page: Page) {
   await page.setViewportSize({width:1280,height:800});
@@ -14,6 +20,22 @@ async function pick(page:Page,x:number,y:number,name:string) {
   await expect(page.locator(".spatial-hint")).toContainText(name);
   await page.mouse.click(x,y);
   await expect(page.locator(".spatial-bench footer [role=status]")).not.toHaveText("Saving…");
+}
+
+// Under pointer lock, headless Chromium reports a synthetic mouse move as the
+// absolute position and then as the same movement back, and sends such moves
+// of its own around the lock, so the view turns at random. Drop the browser's
+// moves while the pointer is locked and hand the canvas the movement a real
+// mouse would report instead.
+async function lockedLook(page:Page) {
+  await page.evaluate(()=>window.addEventListener("mousemove",event=>{
+    if(event.isTrusted && document.pointerLockElement)event.stopImmediatePropagation();
+  },{capture:true}));
+}
+
+async function look(page:Page,movementX:number,movementY:number) {
+  await page.locator("dialog.spatial-bench canvas").evaluate((canvas,[x,y])=>
+    canvas.dispatchEvent(new MouseEvent("mousemove",{movementX:x,movementY:y,bubbles:true})),[movementX,movementY]);
 }
 
 test("weigh the incoming bag, register it on the computer and apply the printed label",async({page})=>{
@@ -126,7 +148,9 @@ test("stage a vial in the 3D rack and run an acquisition",async({page})=>{
   await page.getByRole("button",{name:"Launch acquisition"}).click();
   await expect(page.getByTestId("run-progress")).toBeVisible();
   await page.locator(".station-bar").getByText(/Results/).click();
-  await page.getByRole("button",{name:"Skip to end"}).click();
+  // At the suite's tenfold clock a one-vial sequence lasts under a second, so
+  // it is over before Skip to end could be reached; the button has unit tests.
+  await expect(page.getByTestId("run-progress")).toHaveCount(0);
   await expect(page.getByRole("link",{name:"Download results"})).toBeVisible();
 });
 
@@ -135,13 +159,20 @@ test("start at reception from home and walk to preparation using the keyboard",a
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.goto("/");
   await page.getByRole("button",{name:/Enter the 3D lab/}).click();
+  await lockedLook(page);
   await page.mouse.move(640,134);
   await page.getByTestId("fps").press("Enter");
   await expect(page.locator("dialog.spatial-bench")).toHaveAttribute("data-locked","true");
+  // Turn, then walk: how far a step goes depends on the frame rate, so walking
+  // while turning would take a different path on every machine.
+  await look(page,632,0);
+  await expect(page.getByTestId("bay-0")).toHaveAttribute("aria-pressed","true");
+  await page.keyboard.down("w");
+  try {
+    await expect(page.getByTestId("bay-1")).toHaveAttribute("aria-pressed","true");
+  } finally { await page.keyboard.up("w"); }
   await page.keyboard.down("d");
   try {
-    await page.mouse.move(1272,134,{steps:4});
-    await expect(page.getByTestId("bay-1")).toHaveAttribute("aria-pressed","true");
     await expect(page.getByTestId("bay-2")).toHaveAttribute("aria-pressed","true");
   } finally { await page.keyboard.up("d"); }
   await page.evaluate(()=>document.exitPointerLock());
@@ -162,19 +193,17 @@ test("start at reception from home and walk to preparation using the keyboard",a
 test("the FPS reticle takes and weighs a bag with E without opening a station",async({page})=>{
   await enter(page);
   await page.keyboard.press("1");
-  const button=page.getByTestId("fps");
-  const center=await button.boundingBox();
-  if(!center)throw new Error("Missing FPS control");
-  await button.click();
+  await expect(page.getByTestId("bay-0")).toHaveAttribute("aria-pressed","true");
+  await lockedLook(page);
+  await page.getByTestId("fps").click();
   const bench=page.locator("dialog.spatial-bench");
   await expect(bench).toHaveAttribute("data-locked","true");
-  const x=center.x+center.width/2,y=center.y+center.height/2;
-  await page.mouse.move(x-175,y-20);
+  await look(page,-175,-20);
   await expect(bench.locator(".spatial-hint")).toHaveText("Take sample bag");
   await page.keyboard.press("e");
   await expect(bench.getByRole("status")).toContainText("Weighing plate");
   await expect(page.getByTestId("gross-balance-staged-item")).not.toBeAttached();
-  await page.mouse.move(x-20,y);
+  await look(page,155,20);
   await expect(bench.locator(".spatial-hint")).toHaveText("Place here");
   await page.keyboard.press("e");
   await expect(page.getByTestId("gross-balance-staged-item")).toBeAttached();
