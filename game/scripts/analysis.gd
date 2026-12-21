@@ -13,6 +13,7 @@ var timer := 0.0
 var amount := 1.0
 var lid := false
 var turning := false
+var rotor_tube: RigidBody3D
 var rack_loaded := false
 var decision := ""
 var changed := false
@@ -67,9 +68,10 @@ func cancel(force := false) -> void:
 	if action=="spin":
 		turning = false
 		bench.rotor.rotation.y = 0
-		tube.position = spin_slot()+Vector3.UP*0.146
-		tube.freeze = false
-		tube.reset_physics_interpolation()
+		rotor_tube.position = spin_slot()+Vector3.UP*0.146
+		rotor_tube.freeze = false
+		rotor_tube.reset_physics_interpolation()
+		rotor_tube = null
 	if action=="pour" and lab.held: lab.grip.follow(lab.held,lab.camera.rotation.y)
 	free_pour = false
 	action = ""
@@ -84,8 +86,6 @@ func spin_slot() -> Vector3:
 	return bench.spin_center()+bench.centrifuge.basis.x*0.164
 
 func refresh() -> void:
-	for i in 3:
-		bench.references[i].get_child(1).material_override.albedo_color = Color(Bench.MINT if sample.calibration[i] else "d75a4c")
 	bench.cap_on.visible = sample.vial_closed
 	bench.fill.visible = sample.vial_ml>0
 	bench.fill.scale.y = maxf(0.001,sample.vial_ml*0.091)
@@ -111,9 +111,6 @@ func prompt(obj: Object) -> String:
 	if lab.presenting and lab.held==bench.bottles.solvent:
 		return "ACN   •   %.0f mL   •   Molette %d mL/s   •   {use} maintenu" % [sample.solvent,flow]
 	if action=="pour": return "Relâcher   •   %.0f mL" % sample.solvent if pour_kind=="solvent" else "Versement en cours"
-	if obj is StaticBody3D and obj in bench.references:
-		var i := bench.references.find(obj)
-		return ("Exclure" if sample.calibration[i] else "Inclure")+"   •   "+["Blanc","Étalon 50","Étalon 150"][i]
 	if action=="mix": return "Vortex   •   %d %%" % int(sample.mixed*100)
 	if lab.held:
 		match dest:
@@ -129,7 +126,11 @@ func prompt(obj: Object) -> String:
 			"aspirate": return ("Phase basse" if tip_low else "Phase haute")+"   •   %.1f mL" % amount
 			"dispense": return "Distribuer %.1f mL" % sample.tip_ml
 			"seal": return "Fermer le flacon"
-			"rack": return "Charger la position V01"
+			"rack":
+				if sample.running: return "Injection en cours"
+				if rack_blocked(): return "Position V01 occupée"
+				if lab.held==tube: return "{place}   •   Poser le tube   •   Seul le flacon LC sera analysé"
+				return "{place}   •   Charger "+str(lab.held.get_meta("title"))
 		if lab.held.has_meta("kind"): return "{use}   •   Verser hors tube"
 		if lab.held==bench.pipette: return "Maj + molette   •   %.1f mL" % amount
 		return ""
@@ -143,10 +144,9 @@ func prompt(obj: Object) -> String:
 	return ""
 
 func click(obj: Object, mouse: Vector2) -> bool:
-	if obj is StaticBody3D and obj in bench.references:
-		if sample.running: return true
-		var i := bench.references.find(obj)
-		sample.calibration[i] = not sample.calibration[i]
+	if obj is RigidBody3D and obj in bench.references and sample.running and near(obj,bench.reference_slot(bench.references.find(obj))):
+		prep.message("Injection en cours.")
+		return true
 	elif obj in [bench.cover,bench.latch]:
 		if turning:
 			prep.message("Le verrou reste fermé pendant la rotation.")
@@ -162,6 +162,7 @@ func click(obj: Object, mouse: Vector2) -> bool:
 		if not lid or bench.cover.rotation.x>0.015:
 			prep.message("Verrou ouvert • ferme la centrifugeuse.")
 			return true
+		lab.storage.supplies.select_at(tube,spin_slot())
 		if not near(tube,spin_slot()):
 			prep.message("Le logement V01 est vide.")
 			return true
@@ -171,11 +172,13 @@ func click(obj: Object, mouse: Vector2) -> bool:
 		action = "spin"
 		timer = 0
 		turning = true
+		rotor_tube = tube
 		tube.freeze = true
-	elif obj==tube and (turning or (lid and near(tube,spin_slot()))):
+	elif obj==tube and (tube==rotor_tube or (lid and near(tube,spin_slot()))):
 		prep.message("Le tube est sous le couvercle.")
 		return true
 	elif obj==bench.v_key:
+		lab.storage.supplies.select_at(tube,bench.mix_pos())
 		if not near(tube,bench.mix_pos()):
 			prep.message("Le support du vortex est vide.")
 			return true
@@ -185,14 +188,14 @@ func click(obj: Object, mouse: Vector2) -> bool:
 		prep.message("Injection en cours.")
 		return true
 	elif obj==bench.vial and sample.vial_closed and lab.look(mouse).position.y>bench.vial.position.y+0.074:
-		sample.vial_closed = false
-		prep.hide_item(bench.stopper,false)
-		bench.stopper.position = bench.vial.position+Vector3.UP*0.16
-		lab.pick_up(bench.stopper,mouse)
+		lab.uncap(obj)
 	elif obj==bench.run_key:
 		if sample.running: return true
 		decision = ""
+		for i in bench.references.size():
+			sample.calibration[i] = near(bench.references[i],bench.reference_slot(i))
 		sample.start()
+		lab.storage.supplies.select_at(bench.vial,Bench.RACK)
 		rack_loaded = near(bench.vial,Bench.RACK)
 		last_run = lc.sequence(sample,prep.batch,rack_loaded)
 		sample.log_action("Séquence lancée")
@@ -208,15 +211,34 @@ func slot(name_: String, pos: Vector3) -> void:
 	dest = name_
 	lab.grip.placement(lab,pos)
 
+func rack_blocked() -> bool:
+	if lab.held not in [tube,bench.vial]: return false
+	for obj in lab.storage.supplies.copies:
+		if lab.storage.supplies.occupies_rack(obj): return true
+	return near(tube,Bench.RACK) or near(bench.vial,Bench.RACK)
+
+func aiming_at_rack(obj: Object) -> bool:
+	if obj==bench.rack or lab.storage.supplies.occupies_rack(obj): return true
+	if not obj is RigidBody3D: return false
+	if obj==bench.vial or obj==tube: return near(obj,Bench.RACK)
+	var index := bench.references.find(obj)
+	return index>=0 and near(obj,bench.reference_slot(index))
+
 func guide(obj: Object, p: Vector3) -> void:
 	dest = ""
 	var held: RigidBody3D = lab.held
-	if held==tube:
+	if (held==bench.vial or held in bench.references or held==tube) and aiming_at_rack(obj):
+		var index := bench.references.find(held)
+		slot("rack",Bench.RACK if index<0 else bench.reference_slot(index))
+		held.rotation = Vector3.ZERO
+		lab.target.z -= 0.09
+		lab.target_ring.scale = Vector3.ONE*0.92
+		lab.target_ring.visible = not sample.running and not rack_blocked()
+	elif held==tube:
 		if obj==bench.bath: slot("bath",bench.bath.position+Vector3.UP*0.117)
 		elif obj==bench.stand: slot("stand",bench.stand.position+Vector3.UP*0.034)
 		elif obj==bench.vortex: slot("mix",bench.mix_pos())
 		elif obj==bench.centrifuge and not lid: slot("spin",spin_slot()+Vector3.UP*0.008)
-	elif held==bench.vial and obj==bench.rack: slot("rack",Bench.RACK+Vector3.UP*0.007)
 	elif held==bench.stopper and obj==bench.vial:
 		dest = "seal"
 		lab.target = bench.vial.position+Vector3.UP*0.18
@@ -298,7 +320,10 @@ func use() -> bool:
 			elif sample.tip_ml<=0: prep.message("Cône vide.")
 			else: sample.dispense()
 		"seal":
-			lab.seal(bench.stopper)
+			if sample.vial_closed:
+				prep.message("Le flacon est déjà fermé.")
+				return true
+			lab.gesture.begin(lab,bench.stopper,bench.vial)
 	refresh()
 	lab.hud.tone(611,0.12)
 	return true
@@ -317,6 +342,8 @@ func attach_tip() -> void:
 	lab.drop()
 	prep.hide_item(bench.loose,true)
 	sample.tip = true
+	sample.tip_dirt += sample.loose_dirt
+	sample.loose_dirt = 0.0
 	lab.swap_hands()
 	refresh()
 	lab.hud.tone(760,0.12)
@@ -344,6 +371,54 @@ func release() -> void:
 	if action=="mix": sample.log_action("Vortex • %d %%" % int(sample.mixed*100))
 	if action=="mix" or (action=="pour" and pour_kind=="solvent" and not free_pour): cancel()
 
+func eject_cap() -> void:
+	if tube==rotor_tube or action in ["mix","pour"]: cancel(true)
+	prep.capped = false
+	sample.release_gas(prep.batch,true)
+	var cap: RigidBody3D = lab.storage.supplies.available(prep.w.cap)
+	prep.hide_item(cap,false)
+	cap.position = tube.to_global(Vector3.UP*0.185)
+	cap.reset_physics_interpolation()
+	cap.lock_rotation = false
+	cap.sleeping = false
+	cap.linear_velocity = tube.basis.y*5.2+Vector3.RIGHT.rotated(Vector3.UP,randf()*TAU)*1.6
+	cap.angular_velocity = Vector3(12,6,9)
+	lab.spray.burst(tube,true)
+	lab.hud.tone(88,0.32,-5)
+	prep.message("Surpression • bouchon éjecté, prise compromise.")
+	prep.refresh()
+
+# Detached tubes still exchange heat and release gas. The cleanup station
+# belongs to the lab and advances only on the main sample.
+var passive := Assay.new()
+
+func tick_other_tubes(dt: float) -> void:
+	var stock = lab.storage.supplies
+	for body in stock.copies.keys():
+		if stock.kinds[stock.copies[body]]!="tube": continue
+		var state: Dictionary = stock.states[body]
+		var fluid: Dictionary = state.sample
+		var cooled := near(body,bench.bath.position+Vector3.UP*0.117)
+		passive.temperature = fluid.temperature
+		passive.degraded = fluid.degraded
+		passive.solvent = fluid.solvent
+		passive.removed_ng = fluid.removed_ng
+		passive.residual = fluid.residual
+		passive.trapped = fluid.trapped
+		passive.salts = fluid.salts
+		passive.process(dt,cooled,state.batch.tube)
+		fluid.temperature = passive.temperature
+		fluid.degraded = passive.degraded
+		if cooled: bench.bath_text.text = "%.1f °C" % fluid.temperature
+		var burst := passive.evolve(dt,state.prep.capped,state.batch.tube)
+		fluid.residual = passive.residual
+		fluid.trapped = passive.trapped
+		if burst:
+			var current := tube
+			stock.activate(body)
+			eject_cap()
+			stock.activate(current)
+
 func tick(dt: float) -> void:
 	for i in bench.bubbles.size():
 		var bubble: Node3D = bench.bubbles[i]
@@ -355,22 +430,8 @@ func tick(dt: float) -> void:
 	sample.process(dt,chilled,prep.batch.tube)
 	bench.bath_text.text = "%.1f °C" % sample.temperature if chilled else "GLACE"
 	bench.cleanup_text.text = ("MIX" if sample.cleanup_time>3 else "SPIN") if sample.cleanup_time>0 else ("%.1f mL" % sample.cleanup_ml if sample.cleanup_ml else "PRÊT")
-	if sample.evolve(dt,prep.capped,prep.batch.tube):
-		cancel(true)
-		prep.capped = false
-		sample.release_gas(prep.batch,true)
-		var cap: RigidBody3D = prep.w.cap
-		prep.hide_item(cap,false)
-		cap.position = tube.to_global(Vector3.UP*0.185)
-		cap.reset_physics_interpolation()
-		cap.lock_rotation = false
-		cap.sleeping = false
-		cap.linear_velocity = tube.basis.y*5.2+Vector3.RIGHT.rotated(Vector3.UP,randf()*TAU)*1.6
-		cap.angular_velocity = Vector3(12,6,9)
-		lab.spray.burst(tube,true)
-		lab.hud.tone(88,0.32,-5)
-		prep.message("Surpression • bouchon éjecté, prise compromise.")
-		prep.refresh()
+	tick_other_tubes(dt)
+	if sample.evolve(dt,prep.capped,prep.batch.tube): eject_cap()
 	if action!="": timer += dt
 	match action:
 		"pour":
@@ -407,9 +468,13 @@ func tick(dt: float) -> void:
 				refresh()
 		"spin":
 			bench.rotor.rotation.y += dt*18
-			tube.position = bench.spin_center()+bench.centrifuge.basis*Vector3(0.164,0.146,0).rotated(Vector3.UP,bench.rotor.rotation.y)
-			sample.spin(dt)
-			refresh()
+			rotor_tube.position = bench.spin_center()+bench.centrifuge.basis*Vector3(0.164,0.146,0).rotated(Vector3.UP,bench.rotor.rotation.y)
+			if rotor_tube==tube:
+				sample.spin(dt)
+				refresh()
+			else:
+				var stored: Dictionary = lab.storage.supplies.states[rotor_tube].sample
+				stored.separated = Assay.spin_progress(stored.solvent,stored.separated,dt)
 			if timer>=4.0:
 				cancel(true)
 				sample.log_action("Centrifugation terminée")
@@ -417,19 +482,23 @@ func tick(dt: float) -> void:
 	if sample.running:
 		sample.analysis += dt
 		var runs: Array = last_run.get("runs",[last_run])
-		var injection := mini(2+runs.size(),int(sample.analysis/1.5))
-		var stage := mini(3,injection)
-		var run: Dictionary = runs[maxi(0,injection-3)]
+		var steps := []
+		for i in 3:
+			if sample.calibration[i]: steps.append(i)
+		var count := steps.size()+runs.size()
+		var injection := mini(count-1,int(sample.analysis/1.5))
+		var stage: int = steps[injection] if injection<steps.size() else 3
+		var run: Dictionary = runs[maxi(0,injection-steps.size())]
 		var scale: float = lc.method.volume/5.0
 		var heights := [last_run.get("blank",0.0)/60000,0.10*scale*lc.response(),0.30*scale*lc.response(),minf(0.36,run.area/60000.0)]
-		bench.caption = ["01    BLANC","02    ÉTALON 50","03    ÉTALON 150","04    V01"][stage]
-		bench.status = "Injection %d / %d    •    %.1f s" % [injection+1,3+runs.size(),sample.analysis]
-		if stage<3 and not sample.calibration[stage]:
-			bench.status = "Position exclue"
+		bench.caption = "%02d    %s" % [injection+1,["BLANC","ÉTALON 50","ÉTALON 150","V01"][stage]]
+		bench.status = "Injection %d / %d    •    %.1f s" % [injection+1,count,sample.analysis]
+		if stage==3 and not rack_loaded:
+			bench.status = "Position vide"
 			bench.peaks(0,0,1)
 		else:
 			bench.peaks(heights[stage],0.2*scale if stage!=3 else minf(0.34,run.is/50000.0),fmod(sample.analysis,1.5)/1.5,run if stage==3 else {})
-		if sample.analysis>=1.5*(3+runs.size()):
+		if sample.analysis>=1.5*count:
 			sample.running = false
 			sample.result = last_run.duplicate(true)
 			bench.peaks(heights[3],minf(0.34,last_run.is/50000.0),1,last_run)
@@ -479,7 +548,7 @@ func advice() -> Array:
 		if sample.tip_dirt>0.15: return ["08   /   PURIFICATION","Extrait chargé • dépose-le sur d-SPE à gauche du broyeur."]
 		return ["08   /   TRANSFERT","Distribue le liquide dans le petit flacon LC."]
 	if not sample.vial_closed: return ["08   /   FLACON","Pose la capsule rouge sur le flacon LC."]
-	if near(bench.vial,Bench.RACK): return ["09   /   LC-MS/MS","Contrôle BL, 50 et 150 en vert, puis appuie sur RUN."]
+	if near(bench.vial,Bench.RACK): return ["09   /   LC-MS/MS","Prends BL, 50 et 150 dans le placard sous l’écran. Charge le portoir puis appuie sur RUN."]
 	return ["09   /   LC-MS/MS","Dépose le flacon dans le rack bleu puis lance RUN."]
 
 func decide(accept: bool) -> void:
@@ -530,7 +599,7 @@ func journal_text() -> String:
 				var run: Dictionary = r.runs[i]
 				rows.append("   %02d   •   " % (i+1)+("%.2f µg/kg" % run.value if run.measurable else "Non quantifiable"))
 		if r.has("method"):
-			rows.append("MRM %.1f → %.1f   •   %.0f V   •   %.0f µL" % [r.method.q1,r.method.q3,r.method.energy,r.method.volume])
+			rows.append("MRM %.1f vers %.1f   •   %.0f V   •   %.0f µL" % [r.method.q1,r.method.q3,r.method.energy,r.method.volume])
 			rows.append("Rétention simulée %.1f s   •   Aire de confirmation %.1f   •   Blanc %.1f" % [r.rt,r.qualifier,r.blank])
 		for flag in r.flags: rows.append("•   "+str(flag))
 		if "Réception tardive" in r.flags or "Lot non enregistré" in r.flags:

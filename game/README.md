@@ -10,7 +10,7 @@ Dans un nouveau clone du dépôt, les binaires locaux ne sont pas versionnés. A
 
 ## Tutoriel et jeu libre
 
-Le tutoriel démarre automatiquement. **Échap → Mode tutoriel** passe en mode libre sans remettre la partie à zéro. Le bouton inverse rétablit les conseils. Les alertes restent actives en mode libre. Avant d’ouvrir un colis, les mains libres, **Échap → Exercice libre • Tube froid** permet en mode libre de démarrer avec V01 ouvert en cours de dégazage. R réinitialise la session.
+Le tutoriel démarre automatiquement. **Échap → Mode tutoriel** passe en mode libre sans remettre la partie à zéro. Le bouton inverse rétablit les conseils. Les alertes restent actives en mode libre. Avant d’ouvrir un colis, les mains libres, **Échap → Exercice libre • Tube froid** permet en mode libre de démarrer avec V01 ouvert en cours de dégazage. **Échap → Recommencer la partie** demande confirmation avant de réinitialiser les trois arrivages et le laboratoire.
 
 Voir le [rapport de comparaison avec le simulateur web](RAPPORT.md) pour les ajouts, les limites et les essais.
 
@@ -22,12 +22,12 @@ L’objectif de la première commande est de rendre une teneur en marqueur ficti
 | --- | --- |
 | ZQSD ou WASD, Maj | Marcher, maintenir Maj pour sprinter |
 | Clic droit | Poser un objet, déposer un fruit dans le broyeur, remettre un bouchon |
-| Clic droit maintenu + souris | Tourner l’objet et le garder en main au relâchement |
+| Clic droit maintenu + souris | Monter ou descendre la main par un mouvement vertical, tourner par un mouvement horizontal. Maj permet de basculer un fruit. Relâcher pour le garder en main |
 | F | Faire demi-tour vers l’autre paillasse |
 | Clic gauche | Prendre ou utiliser un objet avec la main droite |
 | E | Interagir avec la cible (porte, tiroir, bouton…) avec une main libre |
 | X | Échanger les objets des deux mains, même si une main est vide |
-| C | Combiner les deux mains. Maintenir pour viser avec un outil ou doser le solvant |
+| C | Action en main selon les objets tenus. Maintenir pour présenter un récipient ou doser le solvant |
 | Ctrl maintenu | S’accroupir et marcher à petits pas. Relâcher pour se relever. |
 | Molette, Page haut / bas | Régler la hauteur de la main au-dessus du support |
 | Espace maintenu | Descendre doucement. Relâcher près du support puis faire un clic droit pour poser. |
@@ -37,7 +37,7 @@ L’objectif de la première commande est de rendre une teneur en marqueur ficti
 | J | Ouvrir le carnet, voir les opérations et rendre le résultat |
 | H | Afficher ou masquer la consigne |
 | Échap | Pause, sauvegarde locale, chargement, options ou sortie |
-| R, M | Réinitialiser les trois arrivages et le laboratoire, couper ou remettre le son |
+| M | Couper ou remettre le son |
 
 ### Personnaliser les commandes
 
@@ -49,7 +49,7 @@ Les directions par défaut acceptent aussi WASD et les flèches. Quand tu modifi
 
 **C fonctionne dans les deux sens** pour toutes les paires compatibles. Prends un objet, appuie sur X puis prends le second. Par exemple, prends le tube ouvert et le solvant dans l’ordre de ton choix. Maintiens C pour présenter le tube sous le flacon, puis maintiens le clic gauche pour verser. Relâche le clic pour arrêter le débit, puis C pour retrouver la position initiale des deux objets. En présentation de l’ACN, la molette règle le débit de 1 à 8 mL/s. Tu peux aussi présenter le tube à la spatule, à la micropipette ou à son bouchon, et le flacon LC à la micropipette ou à sa capsule.
 
-Une pression sur C suffit pour verser une dose de sels ou d’ISTD dans V01 ouvert. C fonctionne aussi avec le bouchon correspondant. À la réception, combine le sachet avec le thermomètre, le lecteur ou l’étiquette. C mesure, scanne ou colle. Le lecteur accepte aussi un bon.
+Une pression sur C suffit pour verser une dose de sels ou d’ISTD dans V01 ouvert. Avec un tube ou un flacon LC fermé et une main libre, C dévisse le bouchon et le place dans la main libre. Appuie de nouveau sur C pour le remettre. À la réception, combine le sachet avec le thermomètre, le lecteur ou l’étiquette. C mesure, scanne ou colle. Le lecteur accepte aussi un bon.
 
 La micropipette se pose couchée. Prends-la, appuie sur X, vise le rack jaune, puis appuie sur E et enfin C. La pipette équipée revient à droite. Pour changer le cône, clique sur le bac REBUT avec la pipette.
 
@@ -59,7 +59,7 @@ Le clic droit et G concernent la main droite. Pour poser l’objet de gauche, é
 
 Tu démarres devant trois cartons sur un chariot. Le laboratoire est à droite, par le passage entre les deux salles. Le réfrigérateur est derrière toi. Chaque carton contient un bon et un sachet de trois pommes. Tu peux enregistrer et ranger les trois commandes dans l’ordre que tu veux. La ligne V01 traite une préparation à la fois.
 
-1. Prends le carton par sa face avant et pose-le sur le tapis vert à droite. Clique sur le dessus pour l’ouvrir. Tu peux aussi l’ouvrir directement sur le chariot.
+1. Prends le carton par sa face avant et pose-le sur la balance à droite. Clique sur le dessus pour l’ouvrir. Tu peux aussi l’ouvrir directement sur le chariot.
 2. Prends le bon et lève les yeux pour le lire. Pose-le à part. Clique sur la languette du sachet pour contrôler le scellé.
 3. Prends le thermomètre jaune et clique sur le sachet pour relever sa température. Pose le thermomètre. Utilise le lecteur vert sur le code du bon ou du sachet. L’écran du LIMS affiche le dossier sélectionné. Clique sur l’écran pour ouvrir le registre.
 4. Clique sur l’imprimante, prends l’étiquette et clique sur le sachet pour la coller. R01 à R03 identifient les arrivages, V01 désigne le tube de préparation.
@@ -67,9 +67,15 @@ Tu démarres devant trois cartons sur un chariot. Le laboratoire est à droite, 
 
 Le carnet J indique le délai avant le premier scan. Une seconde de jeu vaut une demi-minute simulée. La température tend vers 4 °C au froid porte fermée et vers 21 °C ailleurs. Une mesure au-dessus de 12 °C ou une heure simulée d’attente au-dessus de ce seuil avant déballage déclenchent un écart. Ces paramètres sont fictifs. L’état du scellé, les omissions et les erreurs d’identité influencent la décision et le score sans modifier le signal calculé.
 
-Le tapis affiche la masse brute. Dans Réception, clique sur la masse pour confirmer la masse nette après déduction de l’emballage. Les boutons − et + simulent un décalage. Un bon se repose à plat dans son carton ouvert.
+L’afficheur sur colonne indique la masse brute en grammes. Dans Réception, clique sur la masse pour confirmer la masse nette après déduction de l’emballage. Les boutons − et + simulent un décalage. Un bon se repose à plat dans son carton ouvert.
+
+Tu peux aussi mesurer un objet ou une surface en le visant avec le thermomètre, ou le tenir dans l’autre main et appuyer sur **C**. Seul un relevé sur le sachet renseigne sa fiche de réception. Le jeu utilise des températures simulées et attribue 21 °C aux surfaces ordinaires.
 
 ### Placards, tiroirs et archives
+
+Les tiroirs étiquetés **Découpe**, **Pipettes**, **Flacons / Bouchons** et **Tubes / V01** sont sous la paillasse de préparation. Referme puis rouvre un tiroir pour renouveler les outils dans les emplacements libres. Chaque prise fournit un nouvel exemplaire. Les tubes et flacons neufs sont vides. Les objets déjà sortis conservent leur contenu, leur bouchon ou leur cône, y compris après sauvegarde.
+
+Les trois étagères du réfrigérateur acceptent aussi les fruits, morceaux et outils qui tiennent dans l’espace libre. L’anneau indique le point de dépôt. S’il manque de la place, l’objet reste en main.
 
 Maintiens **Ctrl** pour t’accroupir. Vise la façade et appuie sur **E** pour ouvrir ou fermer le meuble. Avec la main droite libre, le clic gauche fonctionne aussi. Pour fermer un meuble ouvert, tu peux aussi viser l’intérieur vide.
 
@@ -87,13 +93,13 @@ Le registre permet de sélectionner un dossier et d’imprimer une étiquette ap
 
 Vise le corps d’un appareil et utilise le clic gauche. La silhouette suit le viseur et son contour devient vert si l’espace est libre. Pose avec le clic droit ou annule avec G. Les boutons et couvercles gardent leur action. Les appareils se retournent en passant d’une paillasse à l’autre. La balance doit être déchargée et le tube retiré des supports avant déplacement.
 
-La balance, le broyeur, la centrifugeuse, le vortex, le support V01, les cônes, le bac de rebut et le bac Déchets se déplacent. La chaîne LC-MS/MS et le LIMS restent fixes. La disposition suit les commandes et la sauvegarde. R rétablit l’installation initiale.
+La balance, le broyeur, la centrifugeuse, le vortex, le support V01, les cônes, le bac de rebut et le bac Déchets se déplacent. La chaîne LC-MS/MS et le LIMS restent fixes. La disposition suit les commandes et la sauvegarde. Recommencer la partie rétablit l’installation initiale.
 
 Dans Échap puis Options, choisis le paysage, la saison et le moment de la journée. Les trois sélections se mémorisent immédiatement, indépendamment du moteur de rendu.
 
 ### Bac Déchets
 
-Le clic gauche vide la spatule dans le bac. Le clic droit dépose la spatule elle-même. Clique sur la spatule ou sur la paroi du bac pour la reprendre. Retire les objets du bac avant de le déplacer avec les deux mains libres. Si la spatule reste inaccessible, libère la main droite et utilise **Échap → Récupérer la spatule**. Le jeu conserve le contenu de la spatule et la progression.
+Le clic gauche vide la spatule dans le bac. Le clic droit dépose la spatule elle-même. Clique sur la spatule ou sur la paroi du bac pour la reprendre. Retire les objets du bac avant de le déplacer avec les deux mains libres. Si la spatule reste inaccessible, ouvre le tiroir **Découpe** sous la planche.
 
 ### Verser et récupérer
 
@@ -103,7 +109,7 @@ Le jeu additionne la masse des dépôts sur le plateau à la charge de la balanc
 
 ### Travail à froid et purification
 
-Avant de broyer, le bouton CRYO sélectionne le broyage à froid. Chaque transfert de ce broyat dans V01 produit un dégazage simulé. Le compteur, les bulles et la pression indiquent son évolution. Une fermeture anticipée peut faire sauter le bouchon. Clique sur les projections avec la main vide pour les nettoyer. En cas de perte du bouchon, Échap permet de le récupérer. Les durées et pressions du jeu ne sont pas des consignes de laboratoire.
+Avant de broyer, le bouton CRYO sélectionne le broyage à froid. Chaque transfert de ce broyat dans V01 produit un dégazage simulé. Le compteur, les bulles et la pression indiquent son évolution. Une fermeture anticipée peut faire sauter le bouchon. Clique sur les projections avec la main vide pour les nettoyer. En cas de perte du bouchon, ouvre le tiroir **Flacons / Bouchons**. Les durées et pressions du jeu ne sont pas des consignes de laboratoire.
 
 À gauche du broyeur, le bain de glace refroidit V01. Le pot HDPE au fond de la paillasse près de la balance reçoit le broyat d’une spatule chargée. Une spatule vide permet de le reprendre.
 
@@ -141,7 +147,7 @@ Prends le couteau avec un clic gauche. Le trait sur la planche indique l’axe d
 4. **Extraction simulée.** Emporter V01, faire demi-tour avec F et le poser sur le support vert. Déboucher. Viser l’ouverture avec la micropipette rose préchargée pour ajouter une dose de 50 µL d’ISTD dans le jeu. Maintenir le clic avec le flacon ambré à bouchon bleu pour verser 10 mL d’ACN et relâcher. Ajouter le sachet de sels orange.
 5. **Séparation.** Refermer V01 et le poser sur le vortex bleu. Maintenir MIX. Placer ensuite le tube dans le logement vert du rotor. Utiliser CAPOT puis SPIN. À l’arrêt, rouvrir le capot et retirer le bouchon du tube.
 6. **Transfert.** Prendre la micropipette puis X, E sur les cônes jaunes et C pour monter le cône. Prélever 1 mL en haut du tube puis cliquer sur le petit flacon LC. Viser trop bas entraîne de la matrice. Le réceptacle REBUT reçoit les cônes usagés et permet de vider un flacon ouvert.
-7. **Mesure.** Fermer le flacon avec la capsule rouge et le déposer dans le rack bleu. Le blanc et les deux étalons sont préchargés. Cliquer sur un étalon pour l’exclure ou le réintégrer. Lancer RUN. Observer les deux pics, puis consulter le terminal LIMS sur la première paillasse.
+7. **Mesure.** Fermer le flacon avec la capsule rouge et le déposer dans le rack bleu. Le portoir démarre vide. Avec Ctrl, ouvrir le placard LC sous l’écran et prendre les flacons BL, 50 et 150. Les poser sur le portoir. RUN tient compte des flacons présents au lancement. Retirer un flacon pour l’écarter de la série. Observer les deux pics, puis consulter le terminal LIMS sur la première paillasse.
 8. **Décision.** Ouvrir J et choisir de transmettre ou de demander une reprise. La qualité de la mesure et le choix final comptent dans le score. Commande suivante libère V01 et conserve les autres arrivages. Après trois lots, une nouvelle livraison commence.
 
 ### Ce que mesure le jeu
@@ -173,7 +179,7 @@ F5 bascule entre deux modes et mémorise le choix séparément pour chaque moteu
 
 F6 permet de comparer la souris directe et la souris lissée en vue subjective. Le mode lissé, activé par défaut, reporte une partie du déplacement sur l’image suivante pour atténuer les à-coups. Il ajoute environ 4 ms de retard moyen à 60 ou 120 i/s. La sensibilité reste identique et le choix est mémorisé.
 
-F4 alterne entre le mode standard et le mode léger. Le mode léger réduit la résolution 3D et celle des ombres. Les commandes, la résolution de l’interface et la simulation physique restent identiques. Le jeu sélectionne automatiquement le mode léger sur les moteurs de rendu logiciel llvmpipe, softpipe et SwiftShader.
+F4 alterne entre le mode standard et le mode léger. Le mode léger réduit la résolution 3D et celle des ombres. Sur le web, les ombres directionnelles sont désactivées pour stabiliser l’éclairage du sol. Les commandes, la résolution de l’interface et la simulation physique restent identiques. Le jeu sélectionne automatiquement le mode léger sur les moteurs de rendu logiciel llvmpipe, softpipe et SwiftShader.
 
 ## Vérification
 
@@ -202,6 +208,8 @@ Depuis le dossier `game/`, le parcours complet se rejoue avec des événements d
 ```
 
 Le premier test corrige un surdosage, sauvegarde puis recharge en cours de centrifugation et d’acquisition, rend le résultat et démarre un autre lot. Le deuxième manque volontairement le tube et omet l’ISTD. Les troisième et quatrième vérifient notamment la translation de la planche, la hauteur, la coupe hors centre, le bilan du marqueur et les erreurs de préparation. Le cinquième vérifie la réception, la chaîne du froid, les délais et une inversion d’étiquettes. Le dernier vérifie les échanges, la sauvegarde, le versement à deux mains et la prise de la balance.
+
+Les essais `tests/traversal.gd`, `tests/traytest.gd` et `tests/supplies.gd` couvrent les passages entre les pièces, le réfrigérateur, les gestes à deux mains, les positions du portoir et le réapprovisionnement des tiroirs. En fenêtre, `./play.sh --fixed-fps 120 --script res://tests/inspect.gd` enregistre des vues de contrôle dans `/tmp` sous Linux.
 
 ## Références de conception
 

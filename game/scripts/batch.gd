@@ -22,6 +22,7 @@ var loaded: Array[int] = [0,0,0]
 var reserve := 0
 var reserve_ng := 0.0
 var jar := 0
+var stored_grams := 0
 var spoon := 0
 var tube := 0
 var discarded := 0
@@ -157,4 +158,4 @@ func transfer_reserve() -> void:
 		reserve_ng -= spoon_ng
 
 func total() -> int:
-	return reserve+jar+spoon+tube+discarded+spilled
+	return stored_grams+reserve+jar+spoon+tube+discarded+spilled

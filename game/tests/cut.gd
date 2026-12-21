@@ -8,9 +8,10 @@ func right(down: bool) -> void:
 	event.pressed = down
 	root.push_input(event,true)
 
-func rotate_hand(movement: Vector2) -> void:
+func rotate_hand(movement: Vector2, tilt := false) -> void:
 	var event := InputEventMouseMotion.new()
 	event.screen_relative = movement
+	event.shift_pressed = tilt
 	root.push_input(event,true)
 
 func key_e(down: bool) -> void:
@@ -64,9 +65,10 @@ func exercise() -> void:
 		point(w.BOARD+Vector3(-0.18,0,0))
 		await wait_steps(45)
 		right(true)
-		rotate_hand(Vector2(40,174))
+		rotate_hand(Vector2(40,174),true)
 		await wait_steps(18)
 		var final_pose := part.basis
+		verify(absf(final_pose.y.y)<0.2,"Shift-drag tilts a cut piece")
 		right(false)
 		await wait_steps(30)
 		verify(game.held==part and part.basis.is_equal_approx(final_pose),"Tilted piece remains held")

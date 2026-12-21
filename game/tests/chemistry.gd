@@ -9,6 +9,7 @@ func exercise() -> void:
 	var a = p.analysis
 	var lc = a.lc
 	var s = a.sample
+	s.calibration.fill(true)
 	var b = p.batch
 	b.tube = 10
 	b.tube_ng = b.expected()*10

@@ -17,7 +17,7 @@ func exercise() -> void:
 	await take(w.cap)
 	await put(w.tube.position)
 	verify(p.capped,"Premature closure")
-	await wait_steps(455)
+	await wait_steps(520)
 	verify(a.sample.popped and not p.capped,"Cold practice pops")
 	await wait_steps(180)
 	verify(game.spray.stains.size()>0,"Visible spray")

@@ -17,9 +17,9 @@ func exercise() -> void:
 			await check_pair(pair[0],pair[1],pair[2],reverse)
 	game.restart()
 	game.hold_left(r.gun)
-	game.pick_up(r.meter,game.aim_position())
+	game.pick_up(w.spoon,game.aim_position())
 	key(KEY_C)
-	verify(not game.can_present() and not game.presenting and game.left==r.gun and game.held==r.meter,"Ignore incompatible pair")
+	verify(not game.can_present() and not game.presenting and game.left==r.gun and game.held==w.spoon,"Ignore incompatible pair")
 	quit(1 if failures else 0)
 
 func check_pair(tool: RigidBody3D, subject: RigidBody3D, action: String, reverse: bool) -> void:
@@ -53,6 +53,7 @@ func check_pair(tool: RigidBody3D, subject: RigidBody3D, action: String, reverse
 		await wait_steps(56)
 		press(away,false)
 	key(KEY_C,false)
+	if action in ["scan","temperature","label","tip"]: await wait_steps(60)
 	if action in ["salt","is"]: await wait_steps(180)
 	match action:
 		"scan": verify(r.orders[0].registered,label)

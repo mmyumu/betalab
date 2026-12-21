@@ -36,14 +36,16 @@ func begin_turn() -> void:
 	dragged = false
 	pending_motion = Vector2.ZERO
 
-func turn(item: RigidBody3D, motion: Vector2, heading: float) -> void:
+func turn(item: RigidBody3D, motion: Vector2, heading: float, tilt := false) -> void:
 	if not dragged:
 		pending_motion += motion
 		if pending_motion.length()<DRAG_THRESHOLD: return
 		dragged = true
 		motion = pending_motion
 	var turn_by := motion*0.009
-	if not item.has_meta("points"): turn_by.y = 0
+	if not tilt or not item.has_meta("points"):
+		if motion.y!=0: raise_by(-motion.y*0.002)
+		turn_by.y = 0
 	wrist += turn_by
 	angle += turn_by.x
 	var pose := Basis(Vector3.UP,turn_by.x)*relative_pose

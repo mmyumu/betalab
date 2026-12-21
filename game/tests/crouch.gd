@@ -23,9 +23,9 @@ func exercise() -> void:
 			var neck: Vector3 = body.portrait.to_global(Vector3.UP*1.546)
 			drift = maxf(drift,collar.distance_to(neck))
 		verify(drift<0.01,"Collar stays at neck throughout crouch and rise (max drift %s)" % drift)
-		verify(is_equal_approx(game.camera.position.y,0.68 if down else 1.73),"Ctrl sets eye height %s" % game.camera.position.y)
+		verify(is_equal_approx(game.camera.position.y,0.85 if down else 1.73),"Ctrl sets eye height %s" % game.camera.position.y)
 		if down:
-			point(fridge+Vector3.UP*0.68)
+			point(fridge+Vector3.UP*0.85)
 			await wait_steps(4)
 			verify(game.reflection.pane.visible,"Crouched reflection visible")
 			if "--shots" in OS.get_cmdline_user_args(): await shot("crouch-mirror")

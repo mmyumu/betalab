@@ -19,12 +19,13 @@ var popped := false
 var splashed := false
 var vent_loss := 0.0
 var contact_dirt := 0.0
+var loose_dirt := 0.0
 var tip_dirt := 0.0
 var vial_dirt := 0.0
 var solvent := 0.0
 var delivered := 0
 var missed := 0
-var calibration: Array[bool] = [true,true,true]
+var calibration: Array[bool] = [false,false,false]
 var sampled_early := false
 var salts := 0
 var standard := 0
@@ -150,8 +151,11 @@ func vortex(dt: float, sealed: bool) -> void:
 		waste_ml += lost
 	if solvent>0: mixed = minf(1,mixed+dt/2.5)
 
+static func spin_progress(volume: float, progress: float, dt: float) -> float:
+	return minf(1,progress+dt/4.0) if volume>0 else progress
+
 func spin(dt: float) -> void:
-	if solvent>0: separated = minf(1,separated+dt/4.0)
+	separated = spin_progress(solvent,separated,dt)
 
 func eject() -> void:
 	waste_ml += tip_ml

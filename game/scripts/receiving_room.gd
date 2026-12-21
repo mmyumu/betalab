@@ -10,7 +10,7 @@ const COLORS := ["237cb8","168676","c05133"]
 const START := Vector3(-7.88,1.73,1.88)
 const BAG_FRUIT := [Vector3(-0.15,0,0.08),Vector3(0,0,-0.09),Vector3(0.15,0,0.08)]
 const TRAY := Vector3(-0.68,0.957,0.016)
-const CHECK := Vector3(-5.71,0.918,0.12)
+const CHECK := Vector3(-5.71,0.957,0.12)
 const COLD := Vector3(-7.86,0,3.16)
 var boxes := []
 var flaps := []
@@ -55,6 +55,16 @@ func wall_sign(parent: Node3D, at: Vector3, title: String, width: float, color :
 	F.box(parent,at,Vector3(width,0.254,0.065),color,0.028)
 	F.text(parent,title,at+Vector3.BACK*0.035,0.091,WHITE)
 
+# Mesh arrows stay legible on WebGL without a system symbol font.
+func arrow(parent: Node3D, at: Vector3, color: String, size: float, angle := 0.0) -> void:
+	var icon := F.group(parent,at)
+	icon.rotation.z = angle
+	F.box(icon,Vector3.ZERO,Vector3(size*0.14,size,0.002),color)
+	for side in [-1,1]:
+		var bar := F.box(icon,Vector3(side*size*0.15,size*0.33,0),Vector3(size*0.13,size*0.51,0.002),color)
+		bar.rotation.z = side*PI/4
+	F.batch(icon)
+
 func barcode(parent: Node3D, at: Vector3, width: float) -> void:
 	for i in 23:
 		F.box(parent,at+Vector3.RIGHT*(i-11)*width/24,Vector3(width*(0.014 if i%3 else 0.036),0.002,0.054),INK)
@@ -63,7 +73,7 @@ func setup(parent) -> void:
 	lab = parent
 	var room := station(Vector3.ZERO)
 	F.solid(room,Vector3(-6.55,-0.1,1.4),Vector3(5.3,0.2,5.1))
-	F.box(room,Vector3(-6.9,-0.05,1.35),Vector3(5.2,0.08,5.1),"bea987")
+	F.box(room,Vector3(-6.895,-0.05,1.35),Vector3(5.21,0.08,5.1),"bea987")
 	for i in 7:
 		for j in 6:
 			F.box(room,Vector3(-4.68-i*0.78,-0.011,-0.78+j*0.78),Vector3(0.772,0.02,0.772),"d7cdb6" if (i+j)%2 else "e4dbc6")
@@ -110,16 +120,38 @@ func setup(parent) -> void:
 	F.solid(room,counter+Vector3.UP*0.868,Vector3(2.65,0.1,1.58))
 	for i in 3:
 		lab.storage.front(counter+Vector3((i-1)*0.85,0.446,0.77),Vector2(0.836,0.73),"85c7bd",0,i==1)
-	F.box(room,CHECK,Vector3(0.938,0.004,0.854),"63bfad",0.002)
-	F.box(room,CHECK+Vector3(0,-0.058,0.517),Vector3(0.62,0.092,0.035),INK,0.009)
-	gross_text = F.text(room,"RÉCEPTION    •    0 g",CHECK+Vector3(0,-0.058,0.537),0.045,"a6ffe4")
+	build_scale()
 	var direction := F.group(room,Vector3(-5.42,1.6,3.66))
 	direction.rotation.y = PI
-	wall_sign(direction,Vector3.ZERO,"←    LABORATOIRE    /    PRÉPARATION",2.66)
+	wall_sign(direction,Vector3.ZERO,"LABORATOIRE    /    PRÉPARATION",2.66)
+	arrow(direction,Vector3(-1.14,0,0.038),WHITE,0.119,PI/2)
 	F.batch(room)
 	build_cold()
 	build_tools()
 	for i in 3: parcel(i,cart+Vector3((i-1)*0.665,1.109,0.026))
+
+func build_scale() -> void:
+	var scale := station(CHECK)
+	for side in [-1,1]:
+		for end in [-1,1]:
+			F.disc(scale,Vector3(0.39*side,-0.035,0.35*end),0.038,0.008,INK)
+	F.box(scale,Vector3.DOWN*0.022,Vector3(0.94,0.018,0.85),INK,0.007)
+	F.box(scale,Vector3.DOWN*0.007,Vector3(0.925,0.014,0.837),"b9d1d1",0.006)
+	F.box(scale,Vector3.ZERO,Vector3(0.891,0.003,0.8),"63bfad")
+	F.solid(scale,Vector3.DOWN*0.09,Vector3(0.94,0.18,0.85))
+	var pole := Vector3(-0.49,0.22,-0.61)
+	F.box(scale,Vector3(-0.49,-0.023,-0.493),Vector3(0.13,0.032,0.34),INK,0.01)
+	F.disc(scale,pole,0.031,0.55,INK)
+	F.disc(scale,pole,0.023,0.59,"bfd4db")
+	F.solid(scale,pole,Vector3(0.054,0.56,0.054))
+	var at := Vector3(-0.49,0.52,-0.61)
+	F.box(scale,at,Vector3(0.40,0.18,0.073),INK,0.017)
+	F.solid(scale,at,Vector3(0.40,0.18,0.073))
+	F.box(scale,at+Vector3(-0.034,0,0.04),Vector3(0.284,0.118,0.01),"092936",0.005)
+	for side in [-1,1]:
+		F.disc(scale,at+Vector3(0.148,side*0.036,0.041),0.022,0.012,GOLD if side>0 else TEAL).rotation.x = PI/2
+	gross_text = F.text(scale,"0 g",at+Vector3(-0.034,0,0.049),0.069,"a6ffe4")
+	F.batch(scale)
 
 func build_cold() -> void:
 	fridge = station(COLD)
@@ -192,7 +224,8 @@ func parcel(i: int, pos: Vector3) -> void:
 	F.box(box,Vector3(-0.2,0.014,0.298),Vector3(0.07,0.213,0.005),color)
 	F.text(box,"%02d" % (i+1),Vector3(-0.199,0.017,0.303),0.045,WHITE)
 	F.text(box,code,Vector3(0.029,0.057,0.301),0.057,INK)
-	F.text(box,"POMMES   ↑  ↑",Vector3(0.029,-0.029,0.301),0.034,INK)
+	F.text(box,"POMMES",Vector3(-0.006,-0.029,0.301),0.034,INK)
+	for x in [0.092,0.134]: arrow(box,Vector3(x,-0.029,0.301),INK,0.036)
 	var lid := F.group(box,Vector3(0,0.185,-0.29))
 	flaps.append(lid)
 	# The hinged lid is selectable without pushing neighbouring parcels.

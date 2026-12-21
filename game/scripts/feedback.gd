@@ -70,14 +70,16 @@ func _ready() -> void:
 func cursor(at: Vector2, value: String, fps: bool, carrying: bool) -> void:
 	dot.visible = fps
 	dot.position = at - dot.size/2
-	tag.text = value
+	if tag.text!=value:
+		tag.text = value
+		tag.reset_size()
 	var view := get_viewport().get_visible_rect().size
 	if carrying:
 		# Keep the edge, the meniscus and the point of contact unobstructed.
 		tag.position = Vector2((view.x-tag.size.x)/2,view.y-128)
 	else:
 		tag.position = Vector2(clampf(at.x-tag.size.x*0.5,10,view.x-tag.size.x-10),maxf(10,at.y-53))
-	help.text = get_parent().controls.text("{move}  Marcher   •   {use}  Utiliser   •   {place}  Poser   •   {interact}  Interagir   •   {swap}  Échanger   •   {present}  Combiner   •   {journal}  Carnet   •   Échap  Pause")
+	help.text = get_parent().controls.text("{move}  Marcher   •   {use}  Utiliser   •   {place}  Poser   •   {interact}  Interagir   •   {swap}  Échanger   •   {present}  Action en main   •   {journal}  Carnet   •   Échap  Pause")
 
 func tone(hz: int, duration: float, gain := -14.0) -> void:
 	if muted: return

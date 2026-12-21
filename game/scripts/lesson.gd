@@ -30,9 +30,9 @@ static func detail(lab, stage: String) -> String:
 		if lab.held in r.forms:
 			return "Ctrl pour te baisser, {interact} pour ouvrir ARCHIVES puis {place} sur le classeur."
 		if lab.held==r.meter: return "{use} sur le sachet pour mesurer. Repose le thermomètre avec {place}."
-		if lab.held==r.gun: return "Après le bip, repose le lecteur. Imprime au poste à droite du tapis vert."
+		if lab.held==r.gun: return "Après le bip, repose le lecteur. Imprime au poste à droite de la balance."
 		if lab.held in r.bags: return "Garde le sachet entier jusqu’au plateau. {interact} sur le sachet posé pour l’ouvrir."
-		if r.selected<0: return "Pour peser le colis, prends-le par la face avant et pose-le sur le tapis vert à droite."
+		if r.selected<0: return "Pour peser le colis, prends-le par la face avant et pose-le sur la balance à droite."
 		return "Contrôle le scellé et la température avant le scan. Vérifie que le numéro R correspond au lot."
 	if stage.begins_with("02"):
 		if lab.held==p.w.knife: return "Centre le trait sur le fruit. Maj + molette oriente la lame. Recoupe les gros morceaux."
@@ -47,13 +47,13 @@ static func detail(lab, stage: String) -> String:
 		if not p.batch.submitted: return "Dans Préparation, valide la fiche avec Entrée. Échap pour revenir au labo."
 		if p.w.tube in [lab.held,lab.left]:
 			return "{present} avec les sels ou l’ISTD pour une dose. ACN • maintiens {present} et {use}, molette pour le débit."
-		return "{turn} vers les réactifs. Prends V01 et le réactif, un dans chaque main. {present} pour les combiner."
+		return "{turn} vers les réactifs. Prends V01 et le réactif, un dans chaque main. {present} pour les utiliser ensemble."
 	if stage.begins_with("07"):
 		return "MIX jusqu’à 100 %, puis {place} dans le rotor ouvert. Attends la séparation complète des phases."
 	if stage.begins_with("08"):
 		return "Maj + molette règle 1 mL. {use} dans la couche haute, puis dans le flacon LC. Évite le dépôt."
 	if stage.begins_with("09"):
-		return "BL contrôle le fond. Les étalons 50 et 150 relient le rapport des aires à la teneur."
+		return "Baisse-toi avec Ctrl. Ouvre le placard marqué LC sous l’écran et pose chaque flacon sur le portoir."
 	if stage.begins_with("RAPPORT"):
 		return "Vérifie les écarts et l’ISTD. Demande une reprise si le signal ou la traçabilité est compromis."
 	return ""

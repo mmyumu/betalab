@@ -114,7 +114,7 @@ func click(p: Vector2) -> void:
 		refresh()
 	elif tab==2 and lab.prep.analysis.sample.running and Rect2(36,579,400,58).has_point(p):
 		var a = lab.prep.analysis
-		a.sample.analysis = 1.5*(3+a.last_run.get("runs",[{}]).size())
+		a.sample.analysis = 1.5*(a.sample.calibration.count(true)+a.last_run.get("runs",[{}]).size())
 		a.sample.log_action("Fin d’acquisition accélérée")
 		refresh()
 	elif Rect2(866,579,338,58).has_point(p):
@@ -139,7 +139,7 @@ func _draw() -> void:
 	box(54,32,13,23,"ffbc55")
 	line(84,50,"BetaLab",32,PAPER)
 	line(230,49,"LIMS   /   3D",23,"80e6d6",true)
-	line(770,47,"●   %02d:%02d   SIMULATION" % [int(r.clock)/60,int(r.clock)%60],20,"aae9da",true)
+	line(770,47,"%02d:%02d   SIMULATION" % [int(r.clock)/60,int(r.clock)%60],20,"aae9da",true)
 	if focused:
 		box(1070,10,145,52,"41778a" if Rect2(1070,10,145,52).has_point(hover) else "285568")
 		line(1092,45,"Quitter   ×",23,PAPER)
@@ -159,7 +159,7 @@ func _draw() -> void:
 		1: preparation(p,b)
 		2: acquisition(a)
 		3: report(a)
-	var action: String = ["Imprimer l’étiquette","Enregistrer la fiche","Contrôle qualité  →","Voir le chromatogramme"][tab]
+	var action: String = ["Imprimer l’étiquette","Enregistrer la fiche","Contrôle qualité","Voir le chromatogramme"][tab]
 	box(866,579,338,58,"009385" if Rect2(866,579,338,58).has_point(hover) else TEAL)
 	line(890,616,action,23,PAPER)
 	if focused and (tab!=0 or print_focus):
@@ -172,7 +172,7 @@ func _draw() -> void:
 		line(58,616,"Accélérer la fin de la séquence",22,PAPER)
 	elif tab==3: line(38,616,a.decision if a.decision!="" else "Décision dans le carnet du laboratoire",22,DIM)
 	box(0,658,1240,62,"dbe8ed")
-	line(36,697,"Q D / ← →  Onglets     Z S / ↑ ↓  Parcourir     E / Entrée  Valider     Échap  Quitter" if focused else "BETALAB    /    POSTE DE TRAVAIL                                      LIMS",22,DIM,true)
+	line(36,697,"Q D  Onglets     Z S  Parcourir     E / Entrée  Valider     Échap  Quitter" if focused else "BETALAB    /    POSTE DE TRAVAIL                                      LIMS",22,DIM,true)
 
 func reception(r) -> void:
 	for pair in [[56,"DOSSIER"],[249,"CLIENT"],[678,"TEMP."],[852,"STATUT"]]:
@@ -257,4 +257,4 @@ func acquisition(a) -> void:
 		draw_polyline(points.slice(40),Color("ffbd60"),4,true)
 	line(56,540,"01    MARQUEUR",20,TEAL,true)
 	line(355,540,"02    ISTD",20,"995215",true)
-	line(835,540,"Signal relatif   /   temps →",20,DIM)
+	line(835,540,"Signal relatif   /   temps",20,DIM)

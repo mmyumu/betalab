@@ -53,4 +53,19 @@ func exercise() -> void:
 	check(paused and menu.pause_page.visible,"Cancel quit")
 	key(KEY_ESCAPE)
 	check(not paused and lab.fps,"Resume FPS with Escape")
+	lab.camera.position.x += 0.5
+	var before: Vector3 = lab.camera.position
+	key(KEY_R)
+	check(lab.camera.position==before,"R preserves the game")
+	key(KEY_ESCAPE)
+	for button in menu.pause_page.get_children():
+		if button is Button and button.text=="Recommencer la partie":
+			button.pressed.emit()
+			check(paused and menu.restart_page.visible,"Restart requires confirmation")
+			menu.cancel_restart.pressed.emit()
+			check(menu.pause_page.visible and lab.camera.position==before,"Cancel restart")
+			button.pressed.emit()
+	for button in menu.restart_page.get_children():
+		if button is Button and button.text=="Recommencer": button.pressed.emit()
+	check(not paused and lab.fps and lab.camera.position==lab.reception.START,"Confirm restart")
 	quit(1 if failures else 0)

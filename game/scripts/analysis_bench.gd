@@ -8,7 +8,7 @@ const AMBER := "ffad36"
 const BASE := 0.918
 const MIX := Vector3(0.98,1.173,3.04)
 const SPIN := Vector3(0.205,1.248,3.02)
-const RACK := Vector3(-2.41,1.025,2.95)
+const RACK := Vector3(-2.408,1.032,2.835)
 const COLORS := {"solvent":"40b9dc","is":"c26db4","salt":"ffac31"}
 const TITLES := {"solvent":"Solvant","is":"Micropipette ISTD","salt":"Sachet de sels"}
 var lab
@@ -38,7 +38,8 @@ var rotor: Node3D
 var cover: StaticBody3D
 var spin_key: StaticBody3D
 var v_key: StaticBody3D
-var references: Array[StaticBody3D] = []
+var references: Array[RigidBody3D] = []
+var cabinet: StaticBody3D
 var rack: StaticBody3D
 var run_key: StaticBody3D
 var tips: StaticBody3D
@@ -83,7 +84,11 @@ func build(parent, workshop) -> void:
 	for i in 7:
 		var x := (i-3)*0.837
 		F.box(bench,Vector3(x,0.035,0),Vector3(0.831,0.07,0.87),"41829f",0.022)
-		lab.storage.front(bench.position+Vector3(x,0.432,-0.459),Vector2(0.81,0.73),"70bdbc",PI)
+		var door: StaticBody3D = lab.storage.front(bench.position+Vector3(x,0.432,-0.459),Vector2(0.81,0.73),"70bdbc",PI)
+		if i==0:
+			cabinet = door
+			F.box(cabinet,Vector3(0,-0.085,0.027),Vector3(0.63,0.12,0.012),INK,0.008)
+			F.text(cabinet,"LC   •   BL   /   50   /   150",Vector3(0,-0.085,0.035),0.045,WHITE)
 	F.batch(bench)
 	build_reagents()
 	build_purification()
@@ -315,6 +320,9 @@ func build_stack() -> void:
 	F.batch(ms)
 	F.batch(lc)
 
+func reference_slot(index: int) -> Vector3:
+	return RACK+Vector3.RIGHT*(3-index)*0.22
+
 func build_detector() -> void:
 	build_stack()
 	screen = w.station(Vector3(-2.605,1.925,3.187))
@@ -324,7 +332,7 @@ func build_detector() -> void:
 	screen.scale = Vector3.ONE*0.762
 	F.box(screen,Vector3(0,0.017,-0.19),Vector3(1.343,0.759,0.052),INK,0.025)
 	F.batch(screen)
-	rack = w.station(Vector3(-2.108,BASE,2.95))
+	rack = w.station(Vector3(-2.108,BASE,RACK.z))
 	F.box(rack,Vector3.UP*0.055,Vector3(0.995,0.109,0.325),BLUE,0.03)
 	F.solid(rack,Vector3.UP*0.055,Vector3(0.995,0.109,0.325))
 	for i in 4:
@@ -332,10 +340,12 @@ func build_detector() -> void:
 		label(rack,["BL","50","150","V01"][i],Vector3(x,0.055,-0.166),0.048)
 		F.disc(rack,Vector3(x,0.11,0),0.088,0.008,INK)
 		if i<3:
-			var ref: StaticBody3D = w.station(rack.position+Vector3(x,0.192,0))
+			var home := cabinet.to_global(Vector3(0.22*(i-1),0.109,-0.18))
+			var ref := tool(["Blanc LC","Étalon 50","Étalon 150"][i],10,home,0.063,0.157)
 			F.disc(ref,Vector3.ZERO,0.057,0.157,"92d1d6")
-			F.disc(ref,Vector3.UP*0.079,0.063,0.04,MINT)
-			F.cylinder(ref,0,0.06,0.195)
+			F.disc(ref,Vector3.UP*0.079,0.063,0.04,[MINT,BLUE,AMBER][i])
+			F.box(ref,Vector3(0,0,-0.057),Vector3(0.097,0.058,0.008),WHITE)
+			label(ref,["BL","50","150"][i],Vector3(0,0,-0.063),0.036,INK)
 			references.append(ref)
 	run_key = key(Vector3(-2.756,1.044,2.906),"RUN",AMBER,0.193)
 

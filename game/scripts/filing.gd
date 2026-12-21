@@ -128,7 +128,7 @@ func browse(step: int) -> void:
 	turn.tween_property(sheet,"rotation",Vector3(PI/2-0.25,0,0),0.24)
 	lab.hud.tone(408,0.09,-23)
 	var hint: Label = strip.get_child(0).get_child(0)
-	hint.text = lab.controls.text("%d / %d    •    Molette ou ← →   Feuilleter    •    {use}   Reprendre    •    Échap   Fermer" % [index+1,papers.size()])
+	hint.text = lab.controls.text("%d / %d    •    Molette ou flèches pour feuilleter    •    {use}   Reprendre    •    Échap   Fermer" % [index+1,papers.size()])
 
 func close(take := false) -> void:
 	if exiting: return

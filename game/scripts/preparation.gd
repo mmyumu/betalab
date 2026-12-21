@@ -96,7 +96,7 @@ func refresh() -> void:
 	w.filling.position.y = -0.105+w.filling.scale.y/2
 	w.display.text = "PRÊT" if batch.jar else "VIDE"
 	if task=="mix" and batch.progress<1: w.display.text = "%d %%" % int(batch.progress*100)
-	w.drawer_label.text = "TUBE   /   V01" if stored else "V01   •   SORTI"
+	w.drawer_label.text = "TUBES   /   V01"
 	analysis.refresh()
 
 func on_board(item: RigidBody3D) -> bool:
@@ -153,7 +153,7 @@ func can_take(obj: RigidBody3D) -> bool:
 		w.tube.rotation = Vector3.ZERO
 		w.tube.reset_physics_interpolation()
 		refresh()
-	if obj==w.tube and (analysis.turning or (analysis.lid and analysis.near(w.tube,analysis.spin_slot()))):
+	if obj==w.tube and (obj==analysis.rotor_tube or (analysis.lid and analysis.near(w.tube,analysis.spin_slot()))):
 		message("Le tube est sous le couvercle.")
 		return false
 	if obj==analysis.bench.vial and analysis.sample.running and analysis.near(obj,analysis.bench.RACK):
@@ -174,13 +174,7 @@ func click(obj: Object, mouse: Vector2) -> bool:
 	if obj==w.drawer: return lab.storage.interact(obj)
 	elif obj==w.tube and stored: return false
 	elif obj==w.tube and capped and cap_hit(mouse):
-		if analysis.sample.pressure(batch.tube)>1.08: lab.spray.burst(w.tube,false)
-		analysis.sample.release_gas(batch,false)
-		capped = false
-		hide_item(w.cap,false)
-		w.cap.position = w.tube.position+Vector3.UP*0.17
-		w.cap.reset_physics_interpolation()
-		lab.pick_up(w.cap,mouse)
+		lab.uncap(obj)
 	elif obj==w.lid:
 		batch.closed = not batch.closed
 		if hinge: hinge.kill()
@@ -213,10 +207,9 @@ func click(obj: Object, mouse: Vector2) -> bool:
 func tube_alone() -> bool:
 	return lab.balance.residue==0 and lab.balance.load_items.size()==1 and w.tube in lab.balance.load_items
 
-func guide(mouse: Vector2) -> void:
+func guide(mouse: Vector2, hit: Dictionary) -> void:
 	destination = ""
 	var held: RigidBody3D = lab.held
-	var hit: Dictionary = lab.look(mouse)
 	var obj: Object = hit.get("collider")
 	var p: Vector3 = hit.get("position",Vector3(10,0,10))
 	deposits.ring.visible = false
@@ -335,7 +328,10 @@ func use() -> bool:
 			batch.discard()
 			refresh()
 		"seal":
-			lab.seal(w.cap)
+			if capped:
+				message("Le tube est déjà fermé.")
+				return true
+			lab.gesture.begin(lab,w.cap,w.tube)
 		_: return false
 	remaining = 0
 	return true

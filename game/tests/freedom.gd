@@ -82,6 +82,7 @@ func test_assay() -> void:
 	for variant in ["clean","unregistered","partial","uneven","deep","missing","late"]:
 		var b := Batch.new()
 		var s := Assay.new()
+		s.calibration.fill(true)
 		b.received = variant!="unregistered"
 		b.closed = true
 		for i in (1 if variant=="partial" else 3):

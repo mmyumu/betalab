@@ -22,7 +22,6 @@ var accept: Button
 var reject: Button
 var advance: Button
 var practice_button: Button
-var cap_button: Button
 var mode_button: Button
 var pause_info: Label
 var from_pause := false
@@ -32,6 +31,8 @@ var quit_page: VBoxContainer
 var resume_button: Button
 var settings_button: Button
 var quit_button: Button
+var restart_page: VBoxContainer
+var cancel_restart: Button
 var cancel_quit: Button
 var journal_button: Button
 var bindings := preload("res://scripts/bindings_page.gd").new()
@@ -98,8 +99,7 @@ func _ready() -> void:
 	action(pause_page,"Commandes",open_bindings)
 	settings_button = action(pause_page,"Options",open)
 	journal_button = action(pause_page,lab.controls.text("Carnet    {journal}"),open_journal)
-	action(pause_page,"Récupérer la spatule",recover_spoon)
-	cap_button = action(pause_page,"Récupérer le bouchon éjecté",recover_cap)
+	action(pause_page,"Recommencer la partie",func(): show_page(restart_page,cancel_restart))
 	action(pause_page,"Sauvegarder la partie",checkpoint)
 	action(pause_page,"Charger la sauvegarde",restore)
 	pause_info = hud.line(pause_page,"",16,"11756c")
@@ -126,6 +126,12 @@ func _ready() -> void:
 	reject = action(actions,"Demander une reprise",decide.bind(false))
 	advance = action(actions,"Commande suivante",next_lot)
 	style(advance,true)
+	restart_page = page(card,420)
+	heading(restart_page,"Recommencer la partie ?")
+	hud.line(restart_page,"La progression non sauvegardée sera perdue.",18,"335771")
+	cancel_restart = action(restart_page,"Annuler",show_pause)
+	style(cancel_restart,true)
+	action(restart_page,"Recommencer",restart_game)
 	quit_page = page(card,420)
 	heading(quit_page,"Quitter le jeu ?")
 	hud.line(quit_page,"La progression non sauvegardée sera perdue.",18,"335771")
@@ -255,7 +261,7 @@ func show_page(current: VBoxContainer, focus: Button) -> void:
 		lab.capture(false)
 		get_tree().paused = true
 		visible = true
-	for item in [pause_page,settings_page,quit_page,journal,bindings,lab.prep.analysis.lc.page]:
+	for item in [pause_page,settings_page,quit_page,restart_page,journal,bindings,lab.prep.analysis.lc.page]:
 		item.visible = item == current
 	focus.grab_focus()
 
@@ -306,7 +312,6 @@ func start_practice() -> void:
 
 func show_pause() -> void:
 	practice_button.visible = practice_available()
-	cap_button.visible = lab.prep.analysis.sample.popped and lab.prep.w.cap.visible and lab.prep.w.cap not in [lab.held,lab.left]
 	mode_button.text = "Mode tutoriel   ›   Passer en libre" if lab.tutorial else "Mode libre   ›   Activer le tutoriel"
 	pause_info.text = ""
 	show_page(pause_page,resume_button)
@@ -324,7 +329,7 @@ func back() -> void:
 		open_journal()
 	elif bindings.visible and bindings_from_settings:
 		show_page(settings_page,buttons[selected])
-	elif bindings.visible or quit_page.visible or ((settings_page.visible or journal.visible) and from_pause):
+	elif bindings.visible or quit_page.visible or restart_page.visible or ((settings_page.visible or journal.visible) and from_pause):
 		show_pause()
 	else:
 		close()
@@ -395,30 +400,9 @@ func apply_selection() -> void:
 	OS.set_restart_on_exit(true,restart_args())
 	get_tree().quit()
 
-func recover_cap() -> void:
-	if lab.held or lab.layout.moving!="":
-		pause_info.text = "Libère la main droite."
-		return
+func restart_game() -> void:
+	lab.restart()
 	close()
-	var cap: RigidBody3D = lab.prep.w.cap
-	cap.position = lab.camera.to_global(Vector3(0.18,-0.16,-0.85))
-	cap.rotation = Vector3.ZERO
-	cap.reset_physics_interpolation()
-	lab.pick_up(cap,lab.aim_position())
-
-func recover_spoon() -> void:
-	var spoon = lab.prep.w.spoon
-	if lab.held==spoon or lab.left==spoon:
-		pause_info.text = "La spatule est déjà en main."
-	elif lab.held or lab.layout.moving!="":
-		pause_info.text = "Libère la main droite avant de récupérer la spatule."
-	else:
-		close()
-		lab.storage.settle()
-		lab.prep.hide_item(spoon,false)
-		spoon.position = lab.camera.to_global(Vector3(0.18,-0.16,-0.85))
-		spoon.reset_physics_interpolation()
-		lab.pick_up(spoon,lab.aim_position())
 
 func checkpoint() -> void:
 	pause_info.text = "Partie sauvegardée." if Notebook.save(lab)==OK else "Échec de la sauvegarde."

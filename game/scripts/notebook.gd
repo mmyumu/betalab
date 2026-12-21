@@ -3,7 +3,7 @@ const Slices = preload("res://scripts/slices.gd")
 
 const FILE := "user://verger-session.cfg"
 const BATCH_FIELDS := "reserve reserve_ng lot received intake_flags early bare unweighed incomplete uneven spilled spilled_ng recovered loaded jar spoon tube discarded jar_ng spoon_ng tube_ng discarded_ng solids homogeneity progress closed tared recorded submitted weighed"
-const ASSAY_FIELDS := "contact_dirt cleanup_ml cleanup_ng cleanup_is cleanup_dirt cleanup_time temperature degraded cold residual trapped popped splashed vent_loss tip_dirt vial_dirt delivered missed calibration sampled_early solvent salts standard mixed separated late_standard leakage wet tip used dirty deep tip_ml tip_ng tip_is vial_ml vial_ng vial_is removed_ng removed_is waste_ml vial_closed analysis running result history"
+const ASSAY_FIELDS := "contact_dirt cleanup_ml cleanup_ng cleanup_is cleanup_dirt cleanup_time temperature degraded cold residual trapped popped splashed vent_loss loose_dirt tip_dirt vial_dirt delivered missed calibration sampled_early solvent salts standard mixed separated late_standard leakage wet tip used dirty deep tip_ml tip_ng tip_is vial_ml vial_ng vial_is removed_ng removed_is waste_ml vial_closed analysis running result history"
 
 static func pack(obj: Object, fields: String) -> Dictionary:
 	var data := {}
@@ -64,6 +64,16 @@ static func restore(lab, path := FILE) -> Error:
 	var pot_index: int = lab.items.find(a.bench.reserve)
 	if bodies.size()==pot_index or (bodies.size()>pot_index and bodies[pot_index].has("index")):
 		bodies.insert(pot_index,{"pose":a.bench.reserve.transform,"visible":true,"held":false})
+	var ref_index: int = lab.items.find(a.bench.references[0])
+	if bodies.size()==ref_index or (bodies.size()>ref_index and bodies[ref_index].has("index")):
+		var old: Array = cfg.get_value("assay","state",{}).get("calibration",[true,true,true])
+		for i in 3:
+			var ref: RigidBody3D = a.bench.references[i]
+			var pos: Vector3 = a.bench.reference_slot(i)+Vector3.UP*0.081 if old[i] else ref.get_meta("home")
+			bodies.insert(ref_index+i,{"pose":Transform3D(Basis.IDENTITY,pos),"visible":true,"held":false})
+		var vial: Dictionary = bodies[lab.items.find(a.bench.vial)]
+		if vial.pose.origin.distance_to(Vector3(-2.41,1.13,2.95))<0.09:
+			vial.pose.origin = a.bench.RACK+Vector3.UP*0.106
 	if bodies.size()<lab.items.size()-p.portions.size(): return ERR_FILE_CORRUPT
 	lab.restart()
 	lab.layout.restore(cfg.get_value("room","layout",{}))
@@ -130,6 +140,7 @@ static func restore(lab, path := FILE) -> Error:
 		a.timer = spin
 		a.turning = true
 		a.action = "spin"
+		a.rotor_tube = a.tube
 		a.tube.freeze = true
 	lab.reception.restore(cfg.get_value("room","reception",{}))
 	lab.storage.restore(cfg.get_value("room","storage",{}))

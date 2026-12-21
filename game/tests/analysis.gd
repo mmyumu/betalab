@@ -116,6 +116,7 @@ func after_prep() -> void:
 	terminal_key(KEY_E)
 	verify(game.held==bench.loose,"Single cone")
 	terminal_key(KEY_C)
+	await wait_steps(60)
 	verify(s.tip,"Attach tip")
 	await put(tube.position+Vector3.UP*0.085,MOUSE_BUTTON_LEFT)
 	verify(absf(s.tip_ml-1)<0.001 and not s.deep,"Aspirate upper layer")
@@ -130,6 +131,8 @@ func after_prep() -> void:
 	await rear(-2.127)
 	await put(bench.RACK)
 	verify(a.near(bench.vial,bench.RACK),"Load rack")
+	await load_references(bench)
+	await rear(-2.127)
 	click(bench.run_key.position)
 	verify(s.running,"Start injection")
 	await wait_steps(259)
@@ -152,3 +155,25 @@ func after_prep() -> void:
 	verify(a.decision!="" and game.options.advance.visible,"Report signed")
 	game.options.advance.pressed.emit()
 	verify(p.batch.lot==1 and p.batch.tube==0 and not paused,"Next lot")
+
+func load_references(bench) -> void:
+	await rear(-2.51,1.66)
+	var crouch := InputEventKey.new()
+	crouch.keycode = KEY_CTRL
+	crouch.pressed = true
+	Input.parse_input_event(crouch)
+	await wait_steps(52)
+	click(bench.cabinet.position)
+	await wait_steps(52)
+	for i in 3:
+		var ref: RigidBody3D = bench.references[i]
+		await take(ref)
+		crouch.pressed = false
+		Input.parse_input_event(crouch)
+		await wait_steps(52)
+		await put(bench.reference_slot(i))
+		verify(game.prep.analysis.near(ref,bench.reference_slot(i)),"Load "+str(ref.name))
+		if i<2:
+			crouch.pressed = true
+			Input.parse_input_event(crouch)
+			await wait_steps(52)

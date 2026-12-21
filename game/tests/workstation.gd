@@ -100,8 +100,16 @@ func exercise() -> void:
 	p.batch.spoon_ng = 42
 	verify(Notebook.save(game,SAVE)==OK and Notebook.restore(game,SAVE)==OK,"Reload with buried spatula")
 	verify(w.bin.position.z>2,"Restore bin location")
-	game.options.show_pause()
-	game.options.recover_spoon()
-	verify(game.held==w.spoon and game.fps,"Recover buried spatula without resetting")
-	verify(p.batch.spoon==2 and p.batch.spoon_ng==42,"Recovery preserves contents")
+	await move_to(-1.64,1.67)
+	var stock = game.storage.supplies
+	var buried: RigidBody3D = w.spoon
+	var model: RigidBody3D = stock.slots[buried]
+	click(stock.drawers[model].door.position)
+	await wait_steps(56)
+	click(model.global_position)
+	verify(game.held==w.spoon and game.held!=buried and game.fps,"Take a replacement spatula")
+	verify(p.batch.spoon==0 and p.batch.spoon_ng==0,"Replacement is clean")
+	game.drop()
+	game.pick_up(buried,game.aim_position())
+	verify(p.batch.spoon==2 and p.batch.spoon_ng==42,"Buried spatula retains its contents")
 	quit(1 if failures else 0)

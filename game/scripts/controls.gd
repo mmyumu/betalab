@@ -5,28 +5,28 @@ const FILE := "user://controls.cfg"
 const GROUPS := {
 	"Manipulation":["use","place","interact","swap","present","drop","pour","lower","up","down"],
 	"Déplacement":["forward","back","left","right","sprint","turn"],
-	"Partie":["journal","hints","mute","reset"]
+	"Partie":["journal","hints","mute"]
 }
 const DEFAULTS := {
 	"use":-MOUSE_BUTTON_LEFT,"place":-MOUSE_BUTTON_RIGHT,"interact":KEY_E,
 	"swap":KEY_X,"present":KEY_C,"drop":KEY_G,"pour":KEY_V,"lower":KEY_SPACE,
 	"up":KEY_PAGEUP,"down":KEY_PAGEDOWN,"forward":KEY_Z,"back":KEY_S,
 	"left":KEY_Q,"right":KEY_D,"sprint":KEY_SHIFT,"turn":KEY_F,
-	"journal":KEY_J,"hints":KEY_H,"mute":KEY_M,"reset":KEY_R
+	"journal":KEY_J,"hints":KEY_H,"mute":KEY_M
 }
 const TITLES := {
-	"use":"Prendre ou utiliser","place":"Poser ou orienter","interact":"Interagir avec la cible",
-	"swap":"Échanger les objets","present":"Combiner les deux mains","drop":"Lâcher ou annuler",
+	"use":"Prendre ou utiliser","place":"Poser ou ajuster","interact":"Interagir avec la cible",
+	"swap":"Échanger les objets","present":"Action en main","drop":"Lâcher ou annuler",
 	"pour":"Verser librement","lower":"Abaisser en continu","up":"Monter la main","down":"Descendre la main",
 	"forward":"Avancer","back":"Reculer","left":"Aller à gauche","right":"Aller à droite",
 	"sprint":"Sprinter","turn":"Faire demi-tour","journal":"Ouvrir le carnet",
-	"hints":"Afficher les consignes","mute":"Couper ou rétablir le son","reset":"Recommencer la partie"
+	"hints":"Afficher les consignes","mute":"Couper ou rétablir le son"
 }
 const EXTRA := {"forward":[KEY_W,KEY_UP],"back":[KEY_DOWN],"left":[KEY_A,KEY_LEFT],"right":[KEY_RIGHT]}
 const RESERVED := [KEY_ESCAPE,KEY_F2,KEY_F3,KEY_F4,KEY_F5,KEY_F6,KEY_F11,KEY_CTRL,KEY_ALT,KEY_META,KEY_UNKNOWN,0]
 const LABELS := {-1:"Clic gauche",-2:"Clic droit",-3:"Clic milieu",-8:"Souris 4",-9:"Souris 5",
 	KEY_SHIFT:"Maj",KEY_SPACE:"Espace",KEY_PAGEUP:"Page haut",KEY_PAGEDOWN:"Page bas",
-	KEY_LEFT:"←",KEY_RIGHT:"→",KEY_UP:"↑",KEY_DOWN:"↓",KEY_ENTER:"Entrée",KEY_BACKSPACE:"Retour arrière"}
+	KEY_LEFT:"Gauche",KEY_RIGHT:"Droite",KEY_UP:"Haut",KEY_DOWN:"Bas",KEY_ENTER:"Entrée",KEY_BACKSPACE:"Retour arrière"}
 var keys := DEFAULTS.duplicate()
 var names := {}
 var path: String

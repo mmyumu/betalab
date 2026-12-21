@@ -56,7 +56,7 @@ func reset() -> void:
 	selected = -1
 	orders.clear()
 	clear_aim()
-	gross_text.text = "RÉCEPTION    •    0 g"
+	gross_text.text = "0 g"
 	meter_text.text = "°C"
 	for obj in objects:
 		set_body(obj,obj.get_meta("home"),obj in [gun,meter] or obj in boxes)
@@ -116,13 +116,13 @@ func tick(dt: float) -> void:
 
 func update_gross() -> void:
 	var grams := 0
-	for obj in objects+lab.items:
+	for obj in objects+lab.items+lab.storage.supplies.copies.keys():
 		if not obj.visible or obj==lab.held or obj==lab.left: continue
 		var d: Vector3 = obj.position-CHECK
 		if absf(d.x)>0.47 or absf(d.z)>0.427 or d.y<0 or d.y>0.48: continue
 		if not obj.freeze and obj.linear_velocity.length()>0.05: continue
 		grams += roundi(obj.mass*1000)
-	gross_text.text = "RÉCEPTION    •    %d g" % grams
+	gross_text.text = "%d g" % grams
 	for i in 3:
 		if orders[i].open:
 			var bag: RigidBody3D = bags[i]
@@ -137,7 +137,7 @@ func update_gross() -> void:
 
 func check_mass(i: int, step: int) -> String:
 	var s: Dictionary = orders[i]
-	if not s.has("gross"): return "Pose le colis ou le sachet seul sur le tapis vert."
+	if not s.has("gross"): return "Pose le colis ou le sachet seul sur la balance."
 	if step:
 		s.offset = clampi(s.get("offset",0)+step,-100,0)
 		s.erase("confirmed_net")
@@ -160,8 +160,8 @@ func remove_from_box(item: RigidBody3D) -> void:
 func follow_box(i: int) -> void:
 	var s: Dictionary = orders[i]
 	var box: RigidBody3D = boxes[i]
-	if s.bag_inside: bags[i].transform = box.transform.translated_local(Vector3.DOWN*0.021)
-	if s.form_inside: forms[i].transform = box.transform.translated_local(Vector3.UP*(0.124 if s.bag_inside else -0.144))
+	if s.bag_inside: bags[i].transform = box.transform.translated_local(Vector3.DOWN*0.008)
+	if s.form_inside: forms[i].transform = box.transform.translated_local(Vector3.UP*(0.137 if s.bag_inside else -0.144))
 
 func configure_box(i: int) -> void:
 	var s: Dictionary = orders[i]
@@ -269,6 +269,7 @@ func _unpack_bag(i: int, positions: Array[Vector3]) -> void:
 	lab.prep.refresh()
 
 func toggle_door() -> void:
+	lab.prep.remaining = 0
 	opened = not opened
 	if door_tween: door_tween.kill()
 	refresh()
@@ -357,14 +358,45 @@ func limit_reach(mouse: Vector2) -> void:
 	lab.target_ring.visible = false
 	lab.grip.anchor.z = minf(lab.grip.anchor.z,stop_z)
 
-func guide(mouse: Vector2) -> bool:
+func guide_cold(hit: Dictionary, mouse: Vector2) -> bool:
+	var item: RigidBody3D = lab.held
+	if not door_clear() or lab.presenting or item==lab.prep.w.board: return false
+	var obj: Object = hit.get("collider")
+	var eye: Vector3 = lab.camera.position
+	var ray: Vector3 = lab.camera.project_ray_normal(mouse)
+	if ray.z<=0 or obj==door: return false
+	var front: Variant = Plane(Vector3.BACK,COLD.z-0.357).intersects_ray(eye,ray)
+	if front==null or absf(front.x-COLD.x)>0.646 or front.y<0.31 or front.y>2.02 or front.distance_to(eye)>2.85: return false
+	if hit and eye.distance_to(hit.position)<eye.distance_to(front)-0.02: return false
+	var level := shelves.find(obj)
+	if obj is RigidBody3D:
+		for i in shelves.size():
+			var dy: float = obj.position.y-shelves[i].position.y
+			if dy>=0 and dy<0.48:
+				level = i
+				break
+	if level<0:
+		level = clampi(floori((front.y-0.465)/0.502),0,2)
+	var y: float = shelves[level].position.y+0.019
+	var x: float = hit.position.x if hit and obj in shelves else front.x
+	if item in bags: x = COLD.x
+	var z: float = clampf(COLD.z-hit.position.z-0.357,-0.57,-0.15) if obj in shelves and item not in bags else -0.357
+	if obj is RigidBody3D:
+		x = obj.position.x
+		z = COLD.z-obj.position.z-0.357
+	var compartment := {"levels":[y],"width":1.29,"height":0.502,"depth":0.714,"offset":0.357}
+	lab.storage.guide_inside(compartment,fridge,Vector3(COLD.x-x,y,z))
+	shelf = level
+	focus = obj
+	return true
+
+func guide(mouse: Vector2, hit: Dictionary) -> bool:
 	clear_aim()
 	var item: RigidBody3D = lab.held
 	if not item.has_meta("delivery"): return false
 	lab.prep.destination = ""
 	lab.prep.analysis.dest = ""
 	lab.prep.deposits.ring.visible = false
-	var hit: Dictionary = lab.look(mouse)
 	focus = hit.get("collider")
 	var eye: Vector3 = lab.camera.position
 	var ray: Vector3 = lab.camera.project_ray_normal(mouse)
@@ -374,18 +406,14 @@ func guide(mouse: Vector2) -> bool:
 	if not station_target and hit and hit.normal.y>0.7:
 		target = hit.position
 		station_target = true
+	if station_target and absf(target.x-CHECK.x)<0.47 and absf(target.z-CHECK.z)<0.427:
+		target.y = CHECK.y
 	if station_target and item in bags and target.distance_to(TRAY)<0.51:
 		target = TRAY
 		placing_on_tray = true
 	if station_target and point!=null and item in boxes and point.distance_to(CHECK)<0.54:
 		target = CHECK+Vector3.UP*0.004
 		station_target = true
-	if item in bags and door_clear() and focus!=door and ray.z>0:
-		var front: Variant = Plane(Vector3.BACK,COLD.z-0.31).intersects_ray(eye,ray)
-		if front!=null and absf(front.x-COLD.x)<0.62 and front.y>0.28 and front.y<1.99 and front.distance_to(eye)<2.85:
-			shelf = clampi(floori((front.y-0.36)/0.5),0,2)
-			target = shelves[shelf].position+Vector3.UP*0.019
-			station_target = true
 	if focus==lab.balance.pan and hit.normal.y>0.7:
 		target = hit.position
 		station_target = true
@@ -394,16 +422,11 @@ func guide(mouse: Vector2) -> bool:
 	if not station_target:
 		lab.target = target
 		lab.target_ring.visible = false
-	if (item==meter and focus in bags) or (item==gun and (focus in bags or focus in forms)):
-		item.rotation.y = lab.camera.rotation.y
+	if (item==meter and focus!=null) or (item==gun and (focus in bags or focus in forms)):
+		if item==gun or is_zero_approx(lab.grip.angle): item.rotation.y = lab.camera.rotation.y
 		lab.target = eye+lab.camera.basis*Vector3(0.26,-0.189,-0.52)
-		lab.target_ring.visible = false
-		var from: Vector3 = lab.target+item.basis*Vector3(0,0.08,-0.11)
-		var d: Vector3 = hit.position-from
-		beam.position = from+d*0.5
-		beam.quaternion = Quaternion(Vector3.UP,d.normalized())
-		beam.scale.y = maxf(0.001,d.length())
-		beam.visible = true
+		lab.target_ring.visible = item==meter and station_target and hit.normal.y>0.85
+		trace(item,hit.position)
 	if item in forms:
 		var i: int = forms.find(item)
 		var box: RigidBody3D = boxes[i]
@@ -424,6 +447,15 @@ func guide(mouse: Vector2) -> bool:
 			lab.target = eye+lab.camera.basis*Vector3(0,-0.1,-0.67)
 	return true
 
+func trace(item: RigidBody3D, end: Vector3) -> void:
+	var origin := item.to_global(Vector3(0,0.08,-0.11))
+	var d := end-origin
+	if d.length()<0.001: return
+	beam.position = origin+d*0.5
+	beam.quaternion = Quaternion(Vector3.UP,d.normalized())
+	beam.scale.y = d.length()
+	beam.visible = true
+
 func place() -> bool:
 	if door_blocked:
 		lab.prep.message("Attends l’ouverture de la porte." if opened else "Ouvre d’abord le réfrigérateur.")
@@ -435,25 +467,15 @@ func place() -> bool:
 		orders[i].form_inside = true
 		configure_box(i)
 		return true
-	if item in bags and shelf>=0 and door_clear():
-		for s in orders:
-			if s.cold==shelf:
-				lab.prep.message("Étagère occupée.")
-				return true
-		var i: int = item.get_meta("order")
-		var slot := shelf
-		lab.drop()
-		set_body(item,shelves[slot].position+Vector3.UP*0.148,true,true)
-		item.rotation.y = PI
-		orders[i].cold = slot
-		log_event(i,"Rangement au froid")
-		return true
 	return false
 
 func use() -> bool:
 	var item: RigidBody3D = lab.held
 	if not item.has_meta("delivery"): return false
 	var i: int = item.get_meta("order")
+	if item==meter and focus:
+		measure(focus)
+		return true
 	if item in bags and door_blocked and opened: return true
 	if item in bags and (focus==door or door_blocked):
 		if lab.left: lab.prep.message("Libère une main pour ouvrir la porte.")
@@ -468,17 +490,35 @@ func use() -> bool:
 		use_on(item,focus)
 	return true
 
+func measure(subject: Node3D) -> void:
+	var temp := 21.0
+	var label: String = subject.get_meta("title","Surface")
+	if subject in bags:
+		var i := bags.find(subject)
+		temp = orders[i].temp
+		orders[i].measured = temp
+		log_event(i,"Température relevée • %.1f °C" % temp)
+		label = code(i)
+	elif subject==lab.prep.w.tube:
+		temp = lab.prep.analysis.sample.temperature
+	elif subject==lab.prep.analysis.bench.bath:
+		temp = 0.0
+	elif subject==fridge or subject in shelves or (subject is RigidBody3D and absf(subject.position.x-COLD.x)<0.63 and absf(subject.position.z-COLD.z)<0.36):
+		temp = 4.0
+	elif subject.has_meta("points") and active>=0:
+		temp = orders[active].temp
+	meter_text.text = "%.1f°" % temp
+	lab.prep.message(label+"   •   %.1f °C" % temp)
+
 func use_on(item: RigidBody3D, subject: RigidBody3D) -> void:
+	if item==meter:
+		measure(subject)
+		return
 	var other: int = subject.get_meta("order")
 	if other<0: return
 	var s: Dictionary = orders[other]
 	if item==gun and (subject in forms or subject in bags):
 		scan(other)
-	elif item==meter and subject in bags:
-		s.measured = s.temp
-		meter_text.text = "%.1f°" % s.temp
-		log_event(other,"Température relevée • %.1f °C" % s.temp)
-		lab.prep.message(code(other)+"   •   %.1f °C" % s.temp)
 	elif item in tags and subject in bags:
 		s.label = item.get_meta("order")
 		lab.release_item(item)
@@ -498,7 +538,7 @@ func prompt(obj: Object, on_lid := false) -> String:
 			if shelf>=0: return "{place}   •   Ranger au froid"
 			return "{place}   •   Poser sur le plateau" if placing_on_tray else "{place}   •   Poser le sachet"
 		if held==gun: return "{use}   •   Scanner le bon ou le sachet" if beam.visible else "Vise le code du sachet ou du bon   •   {place} pour poser"
-		if held==meter: return "{use}   •   Mesurer sur le sachet      {place}   •   Poser"
+		if held==meter: return "{use}   •   Mesurer la température      {place}   •   Poser"
 		if held in tags: return "{use} sur le sachet   •   Coller l’étiquette"
 		if return_box>=0: return "{place}   •   Remettre le bon dans le carton"
 		if held in forms: return "{use}   •   Lire le bon      {place}   •   Poser"
@@ -522,7 +562,7 @@ func advice() -> Array:
 	var head := "01   /   RÉCEPTION     •     {journal}   Carnet"
 	var item: RigidBody3D = lab.held
 	if item in boxes and orders[item.get_meta("order")].empty: return [head,"Dépose le carton vide pour libérer le poste."]
-	if item in boxes: return [head,"Pose le carton sur le tapis vert à droite des arrivages."]
+	if item in boxes: return [head,"Pose le carton sur la balance à droite des arrivages."]
 	if item in bags:
 		if active<0 and lab.camera.position.x < -3.9:
 			return [head,"Labo à droite des arrivages • Réfrigérateur en face des colis"]

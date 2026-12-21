@@ -66,6 +66,7 @@ func exercise() -> void:
 	key(KEY_X)
 	game.pick_up(r.gun,game.aim_position())
 	key(KEY_C)
+	await wait_steps(60)
 	verify(r.orders[0].registered,"Scan in left hand")
 	game.restart()
 	await move_to(2.12,1.67)

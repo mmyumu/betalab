@@ -75,7 +75,7 @@ func begin(obj: Object) -> bool:
 	var station: Dictionary = stations[title]
 	var main: Node3D = station.nodes[0]
 	if main==lab.prep.w.bin:
-		for item in lab.items+lab.reception.objects:
+		for item in lab.items+lab.reception.objects+lab.storage.supplies.copies.keys():
 			if item.visible and main.inside(item.position):
 				lab.prep.message("Retire les objets du bac avant de le déplacer.")
 				return true

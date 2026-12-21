@@ -104,7 +104,10 @@ static func make(parent: Node, index: int, grams: int, pose: Transform3D, faces:
 				used = true
 		if used:
 			F.shape(body,surface.commit(),Vector3.ZERO,"fff1b6" if flesh else ["ed413c","98c72e","ffae24"][index])
-	hull.points = vertices
+	# Shared edges contribute the same vertex from both adjacent faces.
+	var unique := {}
+	for v in vertices: unique[v.snapped(Vector3.ONE*0.00001)] = v
+	hull.points = PackedVector3Array(unique.values())
 	body.set_meta("points",vertices)
 	hull.margin = 0.0004
 	F.collider(body,hull)

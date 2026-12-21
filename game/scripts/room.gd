@@ -18,7 +18,9 @@ static func build(root: Node3D) -> DirectionalLight3D:
 	sun.rotation_degrees = Vector3(-48,-34,0)
 	sun.light_energy = 0.32
 	sun.light_color = Color("fff0d6")
-	sun.shadow_enabled = true
+	# The WebGL directional shadow map moves with the camera. Keep the
+	# fixed room lights and the local contact shadows under the shoes.
+	sun.shadow_enabled = not OS.has_feature("web")
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	# Keep the camera-relative shadow fade beyond both rooms.
 	sun.directional_shadow_max_distance = 20.0
@@ -27,7 +29,8 @@ static func build(root: Node3D) -> DirectionalLight3D:
 	root.add_child(shell)
 	shell.name = "Atelier"
 	F.solid(shell,Vector3(0,-0.1,0),Vector3(10,0.2,9))
-	F.box(shell,Vector3(0,-0.055,0),Vector3(9,0.1,9),"8cb5bb")
+	# Join the two floor slabs at the grout line between the rooms.
+	F.box(shell,Vector3(0.105,-0.06,0),Vector3(8.79,0.1,9),"8cb5bb")
 	for i in range(-5,6):
 		for j in range(-5,6):
 			F.box(shell,Vector3(i*0.78,-0.011,j*0.78),Vector3(0.772,0.02,0.772),"a9caca" if (i+j)%2 else "b6d2cd")

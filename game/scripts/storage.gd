@@ -7,6 +7,7 @@ var lab
 var fronts := {}
 var units := {}
 var interiors := {}
+var supplies := preload("res://scripts/supplies.gd").new()
 var file := preload("res://scripts/filing.gd").new()
 var aimed: Dictionary
 var fits := false
@@ -16,7 +17,7 @@ func panel(body: StaticBody3D, at: Vector3, size: Vector3, tint: String) -> void
 	F.box(body,at,size,tint,0.004)
 	F.solid(body,at,size)
 
-func front(at: Vector3, size: Vector2, tint: String, yaw := 0.0, archive := false, hinge := 1, existing: StaticBody3D = null) -> void:
+func front(at: Vector3, size: Vector2, tint: String, yaw := 0.0, archive := false, hinge := 1, existing: StaticBody3D = null) -> StaticBody3D:
 	var door := existing if existing else StaticBody3D.new()
 	if not existing: lab.add_child(door)
 	door.position = at
@@ -68,10 +69,18 @@ func front(at: Vector3, size: Vector2, tint: String, yaw := 0.0, archive := fals
 			panel(back,Vector3(side*(width/2+0.005),0,-0.29),Vector3(0.009,size.y,0.56),INK)
 	if archive: file.build(lab,unit)
 	F.batch(tray)
+	return door
 
 func label(obj: Object) -> String:
 	if obj==file.folder: return file.prompt()
-	if lab.held and aimed: return "{place}   •   Poser ici" if fits else "Pas assez de place"
+	if not lab.held:
+		var supply := supplies.prompt(obj)
+		if supply!="": return supply
+	if lab.held and aimed:
+		if not fits: return "Pas assez de place"
+		if lab.reception.shelf>=0:
+			return "{place}   •   Ranger au froid   •   "+["Bas","Milieu","Haut"][lab.reception.shelf]
+		return "{place}   •   Poser ici"
 	if not lab.held and interiors.has(obj): obj = interiors[obj].door
 	if fronts.has(obj):
 		var u: Dictionary = units[obj]
@@ -83,6 +92,7 @@ func label(obj: Object) -> String:
 
 func interact(obj: Object) -> bool:
 	if obj==file.folder: return file.open()
+	if not lab.held and supplies.take(obj): return true
 	if not lab.held and interiors.has(obj): obj = interiors[obj].door
 	if not units.has(obj): return false
 	var u: Dictionary = units[obj]
@@ -91,7 +101,8 @@ func interact(obj: Object) -> bool:
 		lab.prep.message("Libère une main.")
 		return true
 	if u.drawer:
-		for item in lab.items+lab.reception.objects:
+		if not u.open: supplies.refill(u)
+		for item in lab.items+lab.reception.objects+supplies.copies.keys():
 			if item==lab.left or item==lab.held or not item.visible or item.freeze: continue
 			var p: Vector3 = u.tray.to_local(item.position)
 			if absf(p.x)>u.width/2 or absf(p.y)>u.height/2 or p.z>0 or p.z< -u.depth-0.025: continue
@@ -143,17 +154,21 @@ func guide(hit: Dictionary) -> bool:
 	if not interiors.has(obj): return false
 	var u: Dictionary = interiors[obj]
 	if not u.open or u.motion: return false
+	return guide_inside(u,obj,obj.to_local(hit.position),rim)
+
+func guide_inside(u: Dictionary, obj: Node3D, p: Vector3, rim := false) -> bool:
+	var item: RigidBody3D = lab.held
 	aimed = u
 	lab.prep.destination = ""
 	lab.prep.analysis.dest = ""
 	lab.reception.clear_aim()
 	lab.prep.deposits.ring.visible = false
-	var p: Vector3 = obj.to_local(hit.position)
 	if rim: p.z = -u.depth*0.5
 	var level: float = u.levels[0]
 	for y in u.levels:
 		if p.y>=y-0.025: level = y
 	var orientation := item.basis
+	if item in lab.reception.bags or item in lab.reception.boxes: orientation = obj.basis
 	if item==lab.prep.analysis.bench.pipette:
 		orientation = obj.basis*Basis(Vector3.BACK,PI/2)
 	if item in lab.reception.forms: orientation = obj.basis
@@ -172,6 +187,7 @@ func guide(hit: Dictionary) -> bool:
 	p.x = clampf(p.x,-width-bounds.position.x,width-bounds.end.x)
 	p.z = clampf(p.z,-u.depth+0.027-bounds.position.z,-0.035-bounds.end.z)
 	p.y = level-bounds.position.y+0.004
+	p.z += u.get("offset",0.0)
 	pose = Transform3D(orientation,obj.to_global(p))
 	if fits:
 		var query := PhysicsShapeQueryParameters3D.new()
@@ -185,12 +201,24 @@ func guide(hit: Dictionary) -> bool:
 	lab.target_ring.visible = fits
 	lab.target_ring.position = obj.to_global(Vector3(p.x,level+0.005,p.z))
 	lab.target_ring.scale = Vector3.ONE*0.76
-	lab.target = pose.origin+obj.basis.z*0.12+Vector3.UP*0.05
+	if obj==lab.reception.fridge:
+		# Keep the preview visible even when looking horizontally at a shelf.
+		# The hand reaches the exact pose only once placement starts.
+		var reach := minf(1.05,lab.camera.position.distance_to(pose.origin)*0.77)
+		var offset := Vector3(bounds.size.x*0.5+0.135,-0.13,-reach)
+		if lab.needs_both(item): offset = Vector3(0,-bounds.size.y*0.5-0.15,-reach)
+		lab.target = lab.camera.to_global(offset)
+		lab.target.z = minf(lab.target.z,lab.reception.door.position.z-bounds.size.z*0.5-0.045)
+	else:
+		lab.target = pose.origin+obj.basis.z*0.12+Vector3.UP*0.05
 	item.basis = orientation
 	return true
 
 func place(obj: Object) -> bool:
 	if obj==file.folder: return file.insert()
+	if not aimed and (obj==lab.reception.door or obj==lab.reception.fridge or obj in lab.reception.shelves) and lab.reception.door_clear():
+		lab.prep.message("Vise l’intérieur d’une étagère.")
+		return true
 	if not aimed and (fronts.has(obj) or interiors.has(obj)):
 		lab.prep.message("Ouvre avec {interact}, puis vise l’intérieur.")
 		return true
@@ -198,19 +226,29 @@ func place(obj: Object) -> bool:
 	if not fits:
 		lab.prep.message("Décale l’objet ou essaie un rangement plus grand.")
 		return true
+	lab.target = pose.origin
+	lab.placing = 0.78
+	return true
+
+func land() -> void:
 	var item: RigidBody3D = lab.held
+	var slot: int = lab.reception.shelf
 	lab.drop()
 	item.transform = pose
+	if slot>=0 and item in lab.reception.bags:
+		var i: int = item.get_meta("order")
+		item.freeze = true
+		lab.reception.orders[i].cold = slot
+		lab.reception.log_event(i,"Rangement au froid")
 	item.reset_physics_interpolation()
 	aimed = {}
-	return true
 
 func settle() -> void:
 	for u in units.values():
 		if u.motion: finish(u)
 
 func snapshot() -> Dictionary:
-	var data := {"open":[],"forms":[]}
+	var data := {"open":[],"forms":[],"supplies":supplies.snapshot()}
 	for door in units:
 		if units[door].open: data.open.append(fronts[door])
 	for paper in file.papers: data.forms.append(lab.reception.forms.find(paper))
@@ -219,6 +257,7 @@ func snapshot() -> Dictionary:
 func restore(data: Dictionary) -> void:
 	aimed = {}
 	file.papers.clear()
+	supplies.restore(data.get("supplies",{}))
 	for door in units:
 		var u: Dictionary = units[door]
 		u.open = fronts[door] in data.get("open",[]) or (door==lab.prep.w.drawer and lab.prep.drawer_open)

@@ -17,7 +17,7 @@ func exercise() -> void:
 	var r = game.reception
 	await move_to(-5.32,1.93)
 	await crouch(true)
-	verify(game.camera.position.y<0.7,"Ctrl lowers eye")
+	verify(game.camera.position.y<0.9,"Ctrl lowers eye")
 	point(file.door.position)
 	key(KEY_E)
 	await wait_steps(54)
