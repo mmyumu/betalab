@@ -133,12 +133,14 @@ func build_head() -> void:
 func follow(eye: Camera3D, movement: Vector3, dt: float, left_hand: Node3D, right_hand: Node3D) -> void:
 	rotation.y = eye.rotation.y
 	position = Vector3(eye.position.x,0,eye.position.z)+basis.z*0.253
-	# Drive the step cycle from actual distance so blocked motion stops it.
+	# Bend from the collar so the coat stays below the eyes at every height.
 	var crouch := clampf((1.73-eye.position.y)/1.05,0,1)
-	var hip := Vector3(0,0.85-0.56*crouch,0.24*crouch)
-	coat.rotation.x = -1.02*crouch
-	coat.position = hip-coat.basis*Vector3.UP*0.85
 	portrait.position = Vector3(0,eye.position.y-1.73,0)
+	var collar := Vector3.UP*1.546
+	coat.rotation.x = -1.16*crouch
+	coat.position = portrait.position+collar-coat.basis*collar
+	var hip := coat.transform*(Vector3.UP*0.85)
+	# Drive the step cycle from actual distance so blocked motion stops it.
 	movement.y = 0
 	var distance := movement.length()
 	phase = fmod(phase+distance*TAU/1.26,TAU)
@@ -151,8 +153,9 @@ func follow(eye: Camera3D, movement: Vector3, dt: float, left_hand: Node3D, righ
 		var lift := maxf(0,cos(phase)*side)*stride.length()*0.068
 		var swing := stride*step*0.16
 		swing.x *= 0.39
+		swing.z *= 1.0-0.60*crouch
 		var shoe := shoes[i]
-		shoe.position = Vector3(side*0.138,lift,-0.10)+swing
+		shoe.position = Vector3(side*0.138,lift,-0.10+0.08*crouch)+swing
 		shadows[i].position = Vector3(shoe.position.x,0.002,shoe.position.z-0.061)
 		var shin := shins[i]
 		var thigh := thighs[i]
@@ -167,6 +170,7 @@ func follow(eye: Camera3D, movement: Vector3, dt: float, left_hand: Node3D, righ
 		shin.scale.y = lower_leg.length()/0.74
 		var hand := left_hand if i==0 else right_hand
 		var arm := arms[i]
+		arm.position = coat.transform*Vector3(side*0.246,1.435,0)-portrait.position
 		var length := 0.51
 		if hand.visible:
 			# Connect the portrait to the rendered grip without stretching the glove.
@@ -174,7 +178,7 @@ func follow(eye: Camera3D, movement: Vector3, dt: float, left_hand: Node3D, righ
 			arm.quaternion = Quaternion(Vector3.DOWN,reach.normalized())
 			length = maxf(0.04,reach.length()-0.097)
 		else:
-			arm.rotation = Vector3(0.09+swing.z,0,0)
+			arm.rotation = Vector3(0.09+0.96*crouch+swing.z,0,0)
 		sleeves[i].scale.y = length/0.51
 		sleeves[i].position.y = -length*0.5
 		gloves[i].position.y = -length
