@@ -2,6 +2,8 @@
 
 ## Vue d'ensemble
 
+En production, Normandy déploie l'application depuis `web/compose.yml` (voir `normandy.json` à la racine) : il fournit les images, les noms de conteneurs, les réseaux et les valeurs. Ce qui suit décrit un lancement à la main.
+
 Le packaging minimal de Betalab repose sur:
 
 - un conteneur `backend` FastAPI
@@ -23,8 +25,6 @@ Ce document ne couvre pas la configuration de ce Nginx externe.
 Copier `.env.example` vers `.env` puis adapter la valeur:
 
 ```env
-BETALAB_BACKEND_IMAGE=registry.mmyumu.fr/betalab-backend:1.1.0
-BETALAB_FRONTEND_IMAGE=registry.mmyumu.fr/betalab-frontend:1.1.0
 NEXT_PUBLIC_API_BASE_URL=https://ton-domaine/api
 BETALAB_CORS_ALLOWED_ORIGINS=https://ton-domaine
 ```

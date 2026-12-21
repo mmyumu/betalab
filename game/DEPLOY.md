@@ -9,7 +9,7 @@ Les deux instances Normandy suivent `main` dans le dépôt `mmyumu/betalab`.
 | `betalab@3d` | `game/` | `game/Dockerfile` et `game/compose.yml` |
 | `betalab` | `web/` | `web/backend/Dockerfile` et `web/frontend/Dockerfile` |
 
-Les recettes sont conservées sur les machines Normandy. Après une fusion sur `main`, vérifier les missions des deux instances dans **Projects → betalab → Instances**. Normandy peut reconstruire les deux applications même si une seule a changé.
+`normandy.json` (version 2) déclare les deux applications, `web` et `game`, chacune par son fichier Compose. Normandy écrit la recette de chaque instance à chaque commit et ne reconstruit que les services dont les fichiers ont changé : une modification de `game/` ne touche pas `betalab`, une modification de `web/frontend` ne reconstruit que le frontend. Les images, noms de conteneurs, réseaux et valeurs de production sont réglés dans Normandy, pas dans le dépôt.
 
 Le premier build télécharge les modèles Godot 4.8 (environ 1,35 Go). Docker conserve la couche pour les builds suivants.
 

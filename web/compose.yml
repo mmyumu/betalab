@@ -1,8 +1,11 @@
+# How BetaLab's web app is built and runs. Normandy deploys it from this file: it gives the images, container names,
+# networks, ports and values of each instance (see normandy.json), and replaces `image`, `container_name` and `ports` here,
+# which serve a local `docker compose up` only.
 name: betalab
 
 services:
   backend:
-    image: ${BETALAB_BACKEND_IMAGE:-registry.mmyumu.fr/betalab-backend:1.1.0}
+    image: betalab-backend:local
     build:
       context: ./backend
     container_name: betalab-backend
@@ -12,21 +15,38 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
     volumes:
       - betalab_backend_data:/data
 
   frontend:
-    image: ${BETALAB_FRONTEND_IMAGE:-registry.mmyumu.fr/betalab-frontend:1.1.0}
+    image: betalab-frontend:local
     build:
       context: ./frontend
       args:
-        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL}
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
     container_name: betalab-frontend
     depends_on:
       - backend
     ports:
       - "127.0.0.1:3000:3000"
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
 
 volumes:
   betalab_backend_data:

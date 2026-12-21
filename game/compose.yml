@@ -1,11 +1,12 @@
+# How BetaLab 3D is built and runs. Normandy deploys it from this file and gives each instance its image, container name and
+# networks (see normandy.json). Locally: `docker compose -f game/compose.yml up --build`, then http://127.0.0.1:8080/.
 name: betalab3d
+
 services:
   game:
-    image: registry.mmyumu.fr/betalab3d:${NORMANDY_TAG}
-    container_name: betalab3d
+    image: betalab3d:local
+    build:
+      context: .
+    ports:
+      - "127.0.0.1:8080:80"
     restart: unless-stopped
-    networks: [internal]
-
-networks:
-  internal:
-    external: true
